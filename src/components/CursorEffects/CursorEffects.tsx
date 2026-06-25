@@ -1,0 +1,106 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import TargetCursor from '../TargetCursor/TargetCursor'
+import './CursorEffects.css'
+
+type BurstParticle = {
+  id: number
+  x: number
+  y: number
+  dx: number
+  dy: number
+  size: number
+}
+
+type BurstStyle = CSSProperties & {
+  '--burst-x': string
+  '--burst-y': string
+  '--burst-dx': string
+  '--burst-dy': string
+  '--burst-size': string
+}
+
+export default function CursorEffects() {
+  const [particles, setParticles] = useState<BurstParticle[]>([])
+  const idRef = useRef(0)
+  const timeoutsRef = useRef<number[]>([])
+
+  useEffect(() => {
+    const finePointer = window.matchMedia('(pointer: fine)')
+
+    if (!finePointer.matches) {
+      return
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      if (event.button !== 0) {
+        return
+      }
+
+      const nextParticles = Array.from({ length: 18 }, (_, index) => {
+        const angle = (Math.PI * 2 * index) / 18 + Math.random() * 0.34
+        const distance = 28 + Math.random() * 46
+
+        return {
+          id: idRef.current++,
+          x: event.clientX,
+          y: event.clientY,
+          dx: Math.cos(angle) * distance,
+          dy: Math.sin(angle) * distance,
+          size: 5 + Math.random() * 5,
+        }
+      })
+
+      setParticles((current) => [...current, ...nextParticles])
+
+      const cleanupTimeout = window.setTimeout(() => {
+        const ids = new Set(nextParticles.map((particle) => particle.id))
+        setParticles((current) =>
+          current.filter((particle) => !ids.has(particle.id)),
+        )
+      }, 760)
+
+      timeoutsRef.current.push(cleanupTimeout)
+    }
+
+    window.addEventListener('pointerdown', handlePointerDown)
+
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown)
+      timeoutsRef.current.forEach((timeout) => clearTimeout(timeout))
+      timeoutsRef.current = []
+    }
+  }, [])
+
+  return (
+    <>
+      <TargetCursor
+        spinDuration={2}
+        hideDefaultCursor
+        hoverDuration={0.26}
+        parallaxOn
+        targetStrength={0.86}
+        cursorColor="#ffffff"
+        cursorColorOnTarget="#002FA7"
+      />
+
+      {particles.map((particle) => {
+        const style: BurstStyle = {
+          '--burst-x': `${particle.x}px`,
+          '--burst-y': `${particle.y}px`,
+          '--burst-dx': `${particle.dx}px`,
+          '--burst-dy': `${particle.dy}px`,
+          '--burst-size': `${particle.size}px`,
+        }
+
+        return (
+          <span
+            aria-hidden="true"
+            className="cursor-burst-particle"
+            key={particle.id}
+            style={style}
+          />
+        )
+      })}
+    </>
+  )
+}

@@ -1,0 +1,45 @@
+:root {
+  --blue: #002fa7;
+  --black: #000000;
+  --white: #ffffff;
+  font-family:
+    'Courier New', 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB',
+    monospace;
+  color: var(--black);
+  background: var(--black);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--black);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100svh;
+  margin: 0;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+#root {
+  min-height: 100svh;
+}

@@ -1,0 +1,121 @@
+.folder {
+  position: relative;
+  width: 260px;
+  height: 190px;
+  cursor: pointer;
+  transition: transform 0.24s ease;
+}
+
+.folder:hover,
+.folder.open {
+  transform: translateY(-8px);
+}
+
+.folder__back {
+  position: absolute;
+  inset: 58px 0 0;
+  background: var(--folder-back-color);
+  border: 5px solid #000000;
+  border-radius: 0 22px 22px 22px;
+  box-shadow: 12px 12px 0 #000000;
+}
+
+.folder__back::after {
+  content: '';
+  position: absolute;
+  bottom: calc(100% - 5px);
+  left: -5px;
+  width: 92px;
+  height: 42px;
+  border: 5px solid #000000;
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--folder-back-color);
+}
+
+.folder__front {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  background: var(--folder-color);
+  border-radius: 0 18px 18px 18px;
+  transform-origin: bottom;
+  transition: transform 0.3s ease;
+}
+
+.folder__front.right {
+  right: -4px;
+  left: auto;
+  width: 52%;
+  border-radius: 8px 18px 18px 8px;
+}
+
+.folder:hover .folder__front,
+.folder.open .folder__front {
+  transform: skew(12deg) scaleY(0.62);
+}
+
+.folder:hover .right,
+.folder.open .right {
+  transform: skew(-12deg) scaleY(0.62);
+}
+
+.paper {
+  position: absolute;
+  z-index: 3;
+  bottom: 16px;
+  left: 50%;
+  display: grid;
+  width: 180px;
+  min-height: 150px;
+  padding: 14px;
+  border: 4px solid #000000;
+  border-radius: 14px;
+  background: var(--paper-1);
+  color: #000000;
+  box-shadow: 8px 8px 0 #002fa7;
+  transform: translate(-50%, 12%);
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.paper:nth-child(2) {
+  background: var(--paper-2);
+}
+
+.paper:nth-child(3) {
+  background: var(--paper-3);
+}
+
+.paper:nth-child(4) {
+  background: var(--paper-4);
+}
+
+.folder:hover .paper {
+  transform: translate(-50%, -4%);
+}
+
+.folder.open .paper-1 {
+  transform: translate(calc(-152% + var(--magnet-x, 0px)), calc(-92% + var(--magnet-y, 0px))) rotate(-12deg);
+}
+
+.folder.open .paper-2 {
+  transform: translate(calc(-42% + var(--magnet-x, 0px)), calc(-128% + var(--magnet-y, 0px))) rotate(5deg);
+}
+
+.folder.open .paper-3 {
+  transform: translate(calc(64% + var(--magnet-x, 0px)), calc(-92% + var(--magnet-y, 0px))) rotate(12deg);
+}
+
+.folder.open .paper-4 {
+  transform: translate(calc(-44% + var(--magnet-x, 0px)), calc(-18% + var(--magnet-y, 0px))) rotate(-3deg);
+}
+
+.folder.open .paper:hover {
+  z-index: 8;
+}
+
+.folder:focus-visible {
+  outline: 4px solid #ffffff;
+  outline-offset: 10px;
+  border-radius: 16px;
+}
