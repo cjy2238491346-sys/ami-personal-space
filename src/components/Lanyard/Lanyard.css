@@ -141,7 +141,7 @@
   border-radius: 24px;
   background:
     linear-gradient(rgba(0, 47, 167, 0.18), rgba(0, 47, 167, 0.18)),
-    url('/assets/avatar-original.jpg') center 18% / 142% auto,
+    var(--lanyard-avatar-url) center 18% / 142% auto,
     linear-gradient(90deg, rgba(0, 47, 167, 0.14) 1px, transparent 1px),
     linear-gradient(rgba(0, 47, 167, 0.14) 1px, transparent 1px),
     #ffffff;

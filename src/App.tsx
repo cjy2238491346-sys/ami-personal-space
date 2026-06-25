@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import CardSwap, { Card } from './components/CardSwap/CardSwap'
 import CursorEffects from './components/CursorEffects/CursorEffects'
 import Folder from './components/Folder/Folder'
@@ -63,12 +63,14 @@ type ResizeState = {
   desktopHeight: number
 }
 
+const assetPath = (fileName: string) => `${import.meta.env.BASE_URL}assets/${fileName}`
+
 const modules: DesktopModule[] = [
   {
     id: 'profile',
     title: '个人介绍',
     subtitle: 'profile.exe',
-    icon: '/assets/icon-profile.png',
+    icon: assetPath('icon-profile.png'),
     defaultPosition: { x: 76, y: 62 },
     size: { width: 980, height: 660 },
     sections: ['基础信息', '自我描述', '关键词'],
@@ -77,7 +79,7 @@ const modules: DesktopModule[] = [
     id: 'tavern',
     title: '阿迷的小酒馆',
     subtitle: 'tavern.exe',
-    icon: '/assets/icon-tavern.png',
+    icon: assetPath('icon-tavern.png'),
     defaultPosition: { x: 340, y: 220 },
     size: { width: 620, height: 460 },
     sections: ['菜单板', '吧台记录', '收藏角'],
@@ -86,7 +88,7 @@ const modules: DesktopModule[] = [
     id: 'contact',
     title: '联系方式',
     subtitle: 'contact.exe',
-    icon: '/assets/icon-contact.png',
+    icon: assetPath('icon-contact.png'),
     defaultPosition: { x: 520, y: 170 },
     size: { width: 520, height: 390 },
     sections: ['邮箱', '社交平台', '留言'],
@@ -95,7 +97,7 @@ const modules: DesktopModule[] = [
     id: 'computer',
     title: '我的电脑',
     subtitle: 'computer.exe',
-    icon: '/assets/icon-computer.png',
+    icon: assetPath('icon-computer.png'),
     defaultPosition: { x: 700, y: 270 },
     size: { width: 590, height: 420 },
     sections: ['设备档案', '常用工具', '文件夹'],
@@ -312,11 +314,83 @@ const resumeContactLinks = [
   { label: '电话', value: '189-3430-6709', href: 'tel:18934306709' },
 ]
 
-function ModuleContent({ item, large = false }: { item: DesktopModule; large?: boolean }) {
-  if (item.id === 'profile') {
-    return <ProfileResumePage />
-  }
+const tavernMenu = [
+  {
+    name: '增长气泡水',
+    description: '把海外社媒选题、KOL 合作和复盘表装进一杯清爽的执行流。',
+    meta: 'Growth',
+  },
+  {
+    name: 'AIGC 特调',
+    description: '脚本、分镜、素材和 SEO 灵感快速混合，适合需要立刻开跑的内容项目。',
+    meta: 'AIGC',
+  },
+  {
+    name: '社区热可可',
+    description: '适合创作者、玩家和早期用户，重点是让讨论自然升温。',
+    meta: 'Community',
+  },
+]
 
+const tavernRecords = [
+  'Jovida 海外矩阵：从选题到发布复盘，累计曝光突破 200W+。',
+  'RPGGo 冷启动：Twitter 9.1W 粉丝，Discord 1500+ 成员。',
+  '把 Bad Case、用户反馈和竞品观察整理成下一轮产品优化线索。',
+]
+
+const tavernShelf = ['AI 产品', '海外增长', '内容运营', '游戏社区', '旅行研究', '像素审美']
+
+const contactChannels = [
+  {
+    label: 'Email',
+    value: 'beilinchenjingyang@163.com',
+    href: 'mailto:beilinchenjingyang@163.com',
+    detail: '适合项目合作、作品集交流和正式沟通。',
+  },
+  {
+    label: 'Phone',
+    value: '189-3430-6709',
+    href: 'tel:18934306709',
+    detail: '适合需要快速确认时间线和合作方式的场景。',
+  },
+]
+
+const contactBrief = [
+  '海外增长 / 内容运营 / AI 产品方向',
+  '可聊实习、项目合作、作品集反馈',
+  '如果你也在做一个需要被认真打磨的想法，欢迎发来线索',
+]
+
+const computerDevices = [
+  { label: 'OS', value: 'Creative Ops' },
+  { label: 'CPU', value: 'Research + Execution' },
+  { label: 'RAM', value: 'Bilingual Workflow' },
+  { label: 'GPU', value: 'AIGC Production' },
+]
+
+const computerTools = [
+  'ChatGPT / Claude / Codex',
+  'Python / SQL / Excel',
+  'Notion / 飞书 / Google Workspace',
+  'Canva / 即梦 / 可灵 / 海螺 AI',
+]
+
+const computerFiles = [
+  { name: 'growth-playbook.md', size: '海外增长方法论' },
+  { name: 'community-map.csv', size: '用户与社群观察' },
+  { name: 'ai-video-pipeline.fig', size: 'AIGC 内容流程' },
+  { name: 'research-notes.pdf', size: '市场与产品研究' },
+]
+
+function ModuleFrame({
+  item,
+  children,
+  className = '',
+}: {
+  item: DesktopModule
+  children: ReactNode
+  className?: string
+}) {
   return (
     <>
       <div className="window-hero">
@@ -327,6 +401,148 @@ function ModuleContent({ item, large = false }: { item: DesktopModule; large?: b
         </div>
       </div>
 
+      <div className={`module-content ${className}`.trim()}>{children}</div>
+    </>
+  )
+}
+
+function TavernWindow({ item, large = false }: { item: DesktopModule; large?: boolean }) {
+  return (
+    <ModuleFrame item={item} className={large ? 'module-content-large tavern-content' : 'tavern-content'}>
+      <section className="module-panel tavern-menu-panel">
+        <div className="module-panel-heading">
+          <p>MENU BOARD</p>
+          <h3>今日供应</h3>
+        </div>
+        <div className="tavern-menu-list">
+          {tavernMenu.map((drink) => (
+            <article className="tavern-menu-item" key={drink.name}>
+              <span>{drink.meta}</span>
+              <h4>{drink.name}</h4>
+              <p>{drink.description}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="module-panel tavern-record-panel">
+        <div className="module-panel-heading">
+          <p>COUNTER LOG</p>
+          <h3>吧台记录</h3>
+        </div>
+        <ol className="tavern-record-list">
+          {tavernRecords.map((record) => (
+            <li key={record}>{record}</li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="module-panel tavern-shelf-panel">
+        <div className="module-panel-heading">
+          <p>COLLECTION</p>
+          <h3>收藏角</h3>
+        </div>
+        <div className="module-chip-list">
+          {tavernShelf.map((itemName) => (
+            <span key={itemName}>{itemName}</span>
+          ))}
+        </div>
+      </section>
+    </ModuleFrame>
+  )
+}
+
+function ContactWindow({ item, large = false }: { item: DesktopModule; large?: boolean }) {
+  return (
+    <ModuleFrame item={item} className={large ? 'module-content-large contact-content' : 'contact-content'}>
+      <section className="module-panel contact-channel-panel">
+        <div className="module-panel-heading">
+          <p>DIRECT LINE</p>
+          <h3>找到阿迷</h3>
+        </div>
+        <div className="contact-channel-list">
+          {contactChannels.map((channel) => (
+            <a className="contact-channel-card" href={channel.href} key={channel.label}>
+              <span>{channel.label}</span>
+              <strong>{channel.value}</strong>
+              <p>{channel.detail}</p>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <section className="module-panel contact-note-panel">
+        <div className="module-panel-heading">
+          <p>MESSAGE</p>
+          <h3>来信暗号</h3>
+        </div>
+        <ul className="contact-brief-list">
+          {contactBrief.map((itemName) => (
+            <li key={itemName}>{itemName}</li>
+          ))}
+        </ul>
+        <a className="module-primary-link" href="mailto:beilinchenjingyang@163.com?subject=%E4%BD%A0%E5%A5%BD%EF%BC%8C%E6%83%B3%E5%92%8C%E9%98%BF%E8%BF%B7%E8%81%8A%E8%81%8A">
+          写邮件
+        </a>
+      </section>
+    </ModuleFrame>
+  )
+}
+
+function ComputerWindow({ item, large = false }: { item: DesktopModule; large?: boolean }) {
+  return (
+    <ModuleFrame item={item} className={large ? 'module-content-large computer-content' : 'computer-content'}>
+      <section className="module-panel computer-device-panel">
+        <div className="module-panel-heading">
+          <p>DEVICE PROFILE</p>
+          <h3>设备档案</h3>
+        </div>
+        <div className="computer-device-grid">
+          {computerDevices.map((device) => (
+            <div className="computer-device-item" key={device.label}>
+              <span>{device.label}</span>
+              <strong>{device.value}</strong>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="module-panel computer-tools-panel">
+        <div className="module-panel-heading">
+          <p>TOOLBAR</p>
+          <h3>常用工具</h3>
+        </div>
+        <div className="module-chip-list">
+          {computerTools.map((tool) => (
+            <span key={tool}>{tool}</span>
+          ))}
+        </div>
+      </section>
+
+      <section className="module-panel computer-files-panel">
+        <div className="module-panel-heading">
+          <p>FILES</p>
+          <h3>文件夹</h3>
+        </div>
+        <div className="computer-file-list">
+          {computerFiles.map((file) => (
+            <article className="computer-file-row" key={file.name}>
+              <span aria-hidden="true"></span>
+              <div>
+                <strong>{file.name}</strong>
+                <p>{file.size}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    </ModuleFrame>
+  )
+}
+
+function ModulePlaceholder({ item, large = false }: { item: DesktopModule; large?: boolean }) {
+  return (
+    <ModuleFrame item={item}>
       <div className={large ? 'placeholder-grid standalone-grid' : 'placeholder-grid'}>
         {item.sections.map((section) => (
           <section className="placeholder-card" key={section}>
@@ -339,8 +555,28 @@ function ModuleContent({ item, large = false }: { item: DesktopModule; large?: b
           </section>
         ))}
       </div>
-    </>
+    </ModuleFrame>
   )
+}
+
+function ModuleContent({ item, large = false }: { item: DesktopModule; large?: boolean }) {
+  if (item.id === 'profile') {
+    return <ProfileResumePage />
+  }
+
+  if (item.id === 'tavern') {
+    return <TavernWindow item={item} large={large} />
+  }
+
+  if (item.id === 'contact') {
+    return <ContactWindow item={item} large={large} />
+  }
+
+  if (item.id === 'computer') {
+    return <ComputerWindow item={item} large={large} />
+  }
+
+  return <ModulePlaceholder item={item} large={large} />
 }
 
 function StandalonePage({ item }: { item: DesktopModule }) {

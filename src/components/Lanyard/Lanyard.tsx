@@ -6,6 +6,7 @@ import {
   useState,
   type MouseEvent,
   type PointerEvent,
+  type CSSProperties,
 } from 'react'
 import './Lanyard.css'
 
@@ -32,6 +33,10 @@ type DragState = {
   pointerId: number
   offsetX: number
   offsetY: number
+}
+
+type LanyardStyle = CSSProperties & {
+  '--lanyard-avatar-url': string
 }
 
 const initialStage: StageSize = { width: 1000, height: 700 }
@@ -125,6 +130,9 @@ export default function Lanyard({ position, gravity, fov, transparent }: Lanyard
     left: `${badge.x}px`,
     top: `${badge.y}px`,
     transform: `translate(-50%, -50%) translate(${cursorOffset.x}px, ${cursorOffset.y}px) rotate(${tilt}deg)`,
+  }
+  const wrapperStyle: LanyardStyle = {
+    '--lanyard-avatar-url': `url("${import.meta.env.BASE_URL}assets/avatar-original.jpg")`,
   }
 
   const moveBadge = useCallback(
@@ -255,6 +263,7 @@ export default function Lanyard({ position, gravity, fov, transparent }: Lanyard
     <div
       className="lanyard-wrapper"
       ref={stageRef}
+      style={wrapperStyle}
       onMouseMove={handleStageMouseMove}
       onMouseLeave={handleStageMouseLeave}
     >
