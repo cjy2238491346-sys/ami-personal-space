@@ -1,12 +1,20 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import CardSwap, { Card } from './components/CardSwap/CardSwap'
-import CursorEffects from './components/CursorEffects/CursorEffects'
-import Folder from './components/Folder/Folder'
-import FaultyTerminal from './components/FaultyTerminal/FaultyTerminal'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from 'react'
 import Noise from './components/Noise/Noise'
 import './App.css'
 
+const loadCursorEffects = () => import('./components/CursorEffects/CursorEffects')
+const loadFaultyTerminal = () => import('./components/FaultyTerminal/FaultyTerminal')
+const CursorEffects = lazy(loadCursorEffects)
+const FaultyTerminal = lazy(loadFaultyTerminal)
 const Lanyard = lazy(() => import('./components/Lanyard/Lanyard'))
+
+function DeferredCursorEffects() {
+  return (
+    <Suspense fallback={null}>
+      <CursorEffects />
+    </Suspense>
+  )
+}
 
 type WindowId = 'profile' | 'tavern' | 'contact' | 'computer'
 
@@ -68,7 +76,7 @@ const assetPath = (fileName: string) => `${import.meta.env.BASE_URL}assets/${fil
 const modules: DesktopModule[] = [
   {
     id: 'profile',
-    title: '个人介绍',
+    title: '个人简历',
     subtitle: 'profile.exe',
     icon: assetPath('icon-profile.png'),
     defaultPosition: { x: 76, y: 62 },
@@ -80,14 +88,14 @@ const modules: DesktopModule[] = [
     title: '阿迷的小酒馆',
     subtitle: 'tavern.exe',
     icon: assetPath('icon-tavern.png'),
-    defaultPosition: { x: 340, y: 220 },
-    size: { width: 620, height: 460 },
-    sections: ['菜单板', '吧台记录', '收藏角'],
+    defaultPosition: { x: 300, y: 140 },
+    size: { width: 760, height: 560 },
+    sections: ['音乐舞台', '待上架唱片', '点歌标签'],
   },
   {
     id: 'contact',
     title: '联系方式',
-    subtitle: 'contact.exe',
+    subtitle: 'contact',
     icon: assetPath('icon-contact.png'),
     defaultPosition: { x: 520, y: 170 },
     size: { width: 520, height: 390 },
@@ -97,7 +105,7 @@ const modules: DesktopModule[] = [
     id: 'computer',
     title: '我的电脑',
     subtitle: 'computer.exe',
-    icon: assetPath('icon-computer.png'),
+    icon: assetPath('icon-brain.svg'),
     defaultPosition: { x: 700, y: 270 },
     size: { width: 590, height: 420 },
     sections: ['设备档案', '常用工具', '文件夹'],
@@ -228,11 +236,23 @@ function createBootText() {
   return `${bootTextPrefix}${glitchText}`
 }
 
+function getProfileWindowBounds(desktopRect: DOMRect) {
+  const width = clamp(desktopRect.width - 72, minWindowWidth, Math.min(1220, desktopRect.width - 40))
+  const height = clamp(desktopRect.height - 76, 620, desktopRect.height - 40)
+
+  return {
+    height,
+    width,
+    x: clamp(32, 20, desktopRect.width - width - 20),
+    y: clamp(28, 20, desktopRect.height - height - 20),
+  }
+}
+
 const resumeStats = [
-  { value: '200W+', label: 'KOL合作曝光' },
-  { value: '9.1W', label: '海外社媒粉丝' },
-  { value: '20%+', label: '付费转化提升' },
-  { value: 'IELTS 7.0', label: '英语工作能力' },
+  { value: '9.1W+', label: '海外社媒粉丝', detail: '参与海外社媒矩阵增长' },
+  { value: '200W+', label: 'KOL合作曝光', detail: '协助 20W+ 粉丝级 KOL 合作' },
+  { value: '2000', label: '产品 DAU', detail: '支持产品增长与用户运营' },
+  { value: '1500+', label: 'Discord 成员', detail: '参与社区冷启动与用户互动' },
 ]
 
 const resumeTimeline = [
@@ -262,27 +282,51 @@ const resumeTimeline = [
   },
 ]
 
+const resumeEducation = [
+  {
+    school: '布里斯托大学',
+    meta: 'QS51 / 管理学（数字化和大数据）硕士',
+    period: '2025.09-2026.09',
+    detail: 'ThinkBig 奖学金、职业加速器奖学金',
+  },
+  {
+    school: '北京林业大学',
+    meta: '211 / 双一流 / 旅游管理本科',
+    period: '2021.09-2025.06',
+    detail: 'GPA 3.5/4.0，校级优秀实践团队、校级优秀团支书',
+  },
+]
+
 const resumeProjects = [
   {
     name: 'Jovida 海外增长矩阵',
     tag: 'Growth / AIGC / KOL',
-    summary: '从选题、脚本、发布到复盘，搭建海外社媒增长闭环，并用 AIGC 视频提升宣发效率。',
+    summary: '围绕 Jovida 海外社媒账号，参与 Instagram / TikTok 内容矩阵运营，通过选题、脚本、发布、复盘和 KOL 合作提升品牌曝光。',
+    role: '海外用户增长实习生',
+    actions: ['内容选题与脚本', 'AIGC 视频制作', 'KOL 对接', 'SEO 内容协同'],
+    result: '参与 20W+ 粉丝级 KOL 合作，总曝光突破 200W+。',
     metric: '200W+ 曝光',
     visual: 'growth',
   },
   {
     name: 'RPGGo 海外社区冷启动',
     tag: 'Community / SEO / Creator',
-    summary: '围绕创作者、玩家和 AI 爱好者建立海外内容阵地，推动社区活跃和付费转化。',
+    summary: '参与 RPGGo 海外社区冷启动，围绕核心用户建立 Discord 社群，并通过 Twitter 内容和活动机制引导用户进入社区。',
+    role: '社区运营 / 增长支持',
+    actions: ['社群搭建', '内容运营', '用户互动', '活动策划'],
+    result: 'Discord 成员突破 1500+，支持产品 DAU 增长至 2000。',
     metric: 'DAU 2000',
     visual: 'community',
   },
   {
-    name: '旅游平台创新研究',
-    tag: 'Research / Python / SQL',
-    summary: '担任研究组长和一作，使用 Python、SQL 处理数据，产出 Web3.0 旅游平台论文。',
-    metric: '一作发表',
-    visual: 'research',
+    name: 'AI 绘画产品运营',
+    tag: 'AI Product / Feedback / Commercialization',
+    summary: '参与 AI 绘画产品的运营支持，围绕用户使用路径、功能反馈和商业化场景进行内容与产品策略优化。',
+    role: '产品运营支持',
+    actions: ['用户反馈整理', '竞品分析', '内容策略', '商业化场景研究'],
+    result: '支持 AI 产品功能优化和市场落地。',
+    metric: '产品落地',
+    visual: 'product',
   },
 ]
 
@@ -290,116 +334,366 @@ const resumeStrengths = [
   {
     title: '海外增长',
     icon: 'growth',
-    detail: '理解海外社媒、KOL、SEO 与社区运营，能把曝光、转化和复盘串成完整链路。',
+    detail: '理解海外社媒、KOL 合作、SEO 内容和社区增长节奏，能围绕目标用户设计内容增长路径。',
+    evidence: '9.1W+ 海外社媒粉丝 / 200W+ 合作曝光',
   },
   {
     title: 'AI 工作流',
     icon: 'workflow',
-    detail: '熟练使用 ChatGPT、Claude、Codex、可灵、即梦、海螺 AI，把生成式 AI 融入内容生产。',
+    detail: '能使用 AIGC 工具提升内容生产效率，并将 AI 能力接入运营、内容和产品场景。',
+    evidence: 'AIGC 视频内容 / AI 绘画产品运营支持',
   },
   {
     title: '产品运营',
     icon: 'product',
-    detail: '有内容策划、渠道管理、项目执行和数据复盘经验，能把想法推进到落地。',
+    detail: '能从用户反馈、竞品分析和使用路径出发，支持产品功能优化和商业化落地。',
+    evidence: 'AI 产品运营 / 用户反馈整理 / 商业化研究',
   },
   {
     title: '数据与研究',
     icon: 'data',
-    detail: '具备 Python、SQL、Excel、信息管理和市场调研能力，能从数据里提炼业务建议。',
+    detail: '具备基础数据分析和研究能力，能使用 Excel、SQL、Python 支持业务判断。',
+    evidence: '旅游平台研究 / Web3 研究 / 数据分析项目',
+  },
+]
+
+const resumeWorkflow = [
+  {
+    step: '01',
+    title: '用户洞察',
+    detail: '通过竞品研究、用户反馈和平台内容观察，判断目标用户的真实需求和内容偏好。',
+  },
+  {
+    step: '02',
+    title: '内容测试',
+    detail: '围绕不同选题、脚本、封面和发布节奏进行小规模测试，找到更容易传播的内容方向。',
+  },
+  {
+    step: '03',
+    title: '渠道放大',
+    detail: '结合 Instagram、TikTok、Twitter、Discord、SEO 和 KOL 合作，将有效内容放大到更多渠道。',
+  },
+  {
+    step: '04',
+    title: '数据复盘',
+    detail: '通过曝光、点击、互动、转化、留存等指标判断内容和渠道表现，并持续优化增长策略。',
   },
 ]
 
 const resumeContactLinks = [
   { label: '邮箱', value: 'beilinchenjingyang@163.com', href: 'mailto:beilinchenjingyang@163.com' },
-  { label: '电话', value: '189-3430-6709', href: 'tel:18934306709' },
+  { label: '电话', value: '邮件沟通后提供', href: '' },
 ]
 
-const tavernMenu = [
-  {
-    name: '增长气泡水',
-    description: '把海外社媒选题、KOL 合作和复盘表装进一杯清爽的执行流。',
-    meta: 'Growth',
-  },
-  {
-    name: 'AIGC 特调',
-    description: '脚本、分镜、素材和 SEO 灵感快速混合，适合需要立刻开跑的内容项目。',
-    meta: 'AIGC',
-  },
-  {
-    name: '社区热可可',
-    description: '适合创作者、玩家和早期用户，重点是让讨论自然升温。',
-    meta: 'Community',
-  },
-]
+const sectionMotionItems =
+  '.resume-result-card, .resume-strength-card, .resume-project-card, .resume-bio-card, .resume-timeline-item, .resume-method-card, .resume-contact-grid > *'
 
-const tavernRecords = [
-  'Jovida 海外矩阵：从选题到发布复盘，累计曝光突破 200W+。',
-  'RPGGo 冷启动：Twitter 9.1W 粉丝，Discord 1500+ 成员。',
-  '把 Bad Case、用户反馈和竞品观察整理成下一轮产品优化线索。',
-]
+function getElements<T extends HTMLElement>(root: Element, selector: string) {
+  return Array.from(root.querySelectorAll<T>(selector))
+}
 
-const tavernShelf = ['AI 产品', '海外增长', '内容运营', '游戏社区', '旅行研究', '像素审美']
+function useResumePortfolioMotion(resumeRef: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const root = resumeRef.current
+
+    if (!root || typeof window === 'undefined') {
+      return undefined
+    }
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (prefersReducedMotion) {
+      return undefined
+    }
+
+    let cancelled = false
+    let context: { revert: () => void } | null = null
+
+    void Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(
+      ([gsapModule, scrollTriggerModule]) => {
+        if (cancelled) {
+          return
+        }
+
+        const { gsap } = gsapModule
+        const { ScrollTrigger } = scrollTriggerModule
+
+        gsap.registerPlugin(ScrollTrigger)
+
+        context = gsap.context(() => {
+      ScrollTrigger.config({ ignoreMobileResize: true })
+      const scrollContainer = root.closest<HTMLElement>('.profile-window-body')
+      const usesNestedScroller =
+        scrollContainer &&
+        getComputedStyle(scrollContainer).overflowY !== 'visible' &&
+        scrollContainer.scrollHeight > scrollContainer.clientHeight + 4
+      const scrollTriggerScroller = usesNestedScroller ? scrollContainer : undefined
+
+      const hero = root.querySelector<HTMLElement>('.resume-hero-profile')
+      const heroTitle = hero?.querySelector<HTMLElement>('h1')
+      const heroRole = hero?.querySelector<HTMLElement>('.resume-hero-role')
+      const heroSubtitle = hero?.querySelector<HTMLElement>('.resume-hero-subtitle')
+      const heroActions = hero ? getElements<HTMLElement>(hero, '.resume-hero-actions a') : []
+      const heroTags = hero ? getElements<HTMLElement>(hero, '.resume-hero-tags span') : []
+      const heroPanel = hero?.querySelector<HTMLElement>('.resume-lanyard-panel')
+      const openingMask = hero?.querySelector<HTMLElement>('.resume-opening-mask')
+
+      if (hero && heroTitle && heroRole && heroSubtitle && heroPanel && openingMask) {
+        gsap.set(openingMask, { xPercent: 0, scaleX: 1, transformOrigin: 'left center' })
+        gsap.set(heroTitle, {
+          clipPath: 'inset(0 100% 0 0)',
+          scaleX: 0.68,
+          transformOrigin: 'left center',
+          y: 92,
+        })
+        gsap.set([heroRole, heroSubtitle], { autoAlpha: 0, y: 46 })
+        gsap.set(heroActions, { autoAlpha: 0, y: 34 })
+        gsap.set(heroTags, { autoAlpha: 0, scale: 0.86, y: 24 })
+        gsap.set(heroPanel, {
+          clipPath: 'inset(0 0 100% 0 round 26px)',
+          rotateZ: -3,
+          scale: 0.92,
+          y: 74,
+        })
+
+        gsap
+          .timeline({ defaults: { ease: 'power4.out', force3D: true } })
+          .to(openingMask, {
+            duration: 1.25,
+            ease: 'expo.inOut',
+            xPercent: 112,
+          })
+          .to(
+            heroTitle,
+            {
+              clipPath: 'inset(0 0% 0 0)',
+              duration: 1.22,
+              ease: 'expo.out',
+              scaleX: 1,
+              y: 0,
+            },
+            0.18,
+          )
+          .to(
+            heroRole,
+            {
+              autoAlpha: 1,
+              duration: 0.8,
+              y: 0,
+            },
+            0.68,
+          )
+          .to(
+            heroSubtitle,
+            {
+              autoAlpha: 1,
+              duration: 0.95,
+              y: 0,
+            },
+            0.88,
+          )
+          .to(
+            heroPanel,
+            {
+              clipPath: 'inset(0 0 0% 0 round 26px)',
+              duration: 1.18,
+              ease: 'expo.out',
+              rotateZ: 0,
+              scale: 1,
+              y: 0,
+            },
+            0.7,
+          )
+          .to(
+            heroActions,
+            {
+              autoAlpha: 1,
+              duration: 0.78,
+              stagger: 0.09,
+              y: 0,
+            },
+            1.08,
+          )
+          .to(
+            heroTags,
+            {
+              autoAlpha: 1,
+              duration: 0.72,
+              scale: 1,
+              stagger: 0.055,
+              y: 0,
+            },
+            1.2,
+          )
+      }
+
+      const sections = getElements<HTMLElement>(root, '.resume-section, .resume-contact-section')
+
+      sections.forEach((section, index) => {
+        const englishTitle = section.querySelector<HTMLElement>('.resume-section-en')
+        const heading = section.querySelector<HTMLElement>('.resume-section-heading, .resume-contact-heading')
+        const headingText = heading ? getElements<HTMLElement>(heading, 'p, h2') : []
+        const items = getElements<HTMLElement>(section, sectionMotionItems)
+        const visuals = getElements<HTMLElement>(section, '.resume-project-visual, .pixel-portrait')
+        const direction = index % 2 === 0 ? -1 : 1
+
+        if (englishTitle) {
+          gsap.set(englishTitle, {
+            autoAlpha: 0,
+            clipPath: direction < 0 ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)',
+            scaleX: 0.72,
+            transformOrigin: direction < 0 ? 'left center' : 'right center',
+            xPercent: 18 * direction,
+          })
+        }
+
+        gsap.set(headingText, { autoAlpha: 0, y: 44 })
+        gsap.set(items, {
+          autoAlpha: 0,
+          rotateX: 9,
+          scale: 0.96,
+          transformPerspective: 900,
+          y: 68,
+        })
+        gsap.set(visuals, {
+          clipPath: 'inset(0 0 100% 0)',
+          scale: 1.08,
+          transformOrigin: 'center bottom',
+        })
+
+        const timeline = gsap.timeline({
+          defaults: { ease: 'power4.out', force3D: true },
+          scrollTrigger: {
+            end: 'bottom 40%',
+            scroller: scrollTriggerScroller,
+            start: 'top 78%',
+            toggleActions: 'play none none reverse',
+            trigger: section,
+          },
+        })
+
+        if (englishTitle) {
+          timeline.to(englishTitle, {
+            autoAlpha: 1,
+            clipPath: 'inset(0 0% 0 0%)',
+            duration: 1.05,
+            ease: 'expo.out',
+            scaleX: 1,
+            xPercent: 0,
+          })
+        }
+
+        if (headingText.length) {
+          timeline.to(
+            headingText,
+            {
+              autoAlpha: 1,
+              duration: 0.86,
+              stagger: 0.12,
+              y: 0,
+            },
+            englishTitle ? '-=0.52' : 0,
+          )
+        }
+
+        if (visuals.length) {
+          timeline.to(
+            visuals,
+            {
+              clipPath: 'inset(0 0 0% 0)',
+              duration: 1.08,
+              scale: 1,
+              stagger: 0.1,
+            },
+            '-=0.42',
+          )
+        }
+
+        if (items.length) {
+          timeline.to(
+            items,
+            {
+              autoAlpha: 1,
+              duration: 0.9,
+              rotateX: 0,
+              scale: 1,
+              stagger: 0.11,
+              y: 0,
+            },
+            visuals.length ? '-=0.76' : '-=0.38',
+          )
+        }
+
+        visuals.forEach((visual) => {
+          gsap.to(visual, {
+            ease: 'none',
+            scrollTrigger: {
+              end: 'bottom top',
+              scroller: scrollTriggerScroller,
+              scrub: 0.8,
+              start: 'top bottom',
+              trigger: section,
+            },
+            yPercent: -7,
+          })
+        })
+      })
+
+      gsap.delayedCall(0.35, () => ScrollTrigger.refresh())
+        }, root)
+      },
+    )
+
+    return () => {
+      cancelled = true
+      context?.revert()
+    }
+  }, [resumeRef])
+}
 
 const contactChannels = [
   {
     label: 'Email',
     value: 'beilinchenjingyang@163.com',
     href: 'mailto:beilinchenjingyang@163.com',
-    detail: '适合项目合作、作品集交流和正式沟通。',
+    detail: '',
   },
   {
-    label: 'Phone',
-    value: '189-3430-6709',
-    href: 'tel:18934306709',
-    detail: '适合需要快速确认时间线和合作方式的场景。',
+    label: 'Phone number',
+    value: '请邮件联系',
+    href: 'mailto:beilinchenjingyang@163.com',
+    detail: '',
   },
 ]
 
 const contactBrief = [
-  '海外增长 / 内容运营 / AI 产品方向',
+  '交朋友/交流爱好',
   '可聊实习、项目合作、作品集反馈',
   '如果你也在做一个需要被认真打磨的想法，欢迎发来线索',
-]
-
-const computerDevices = [
-  { label: 'OS', value: 'Creative Ops' },
-  { label: 'CPU', value: 'Research + Execution' },
-  { label: 'RAM', value: 'Bilingual Workflow' },
-  { label: 'GPU', value: 'AIGC Production' },
-]
-
-const computerTools = [
-  'ChatGPT / Claude / Codex',
-  'Python / SQL / Excel',
-  'Notion / 飞书 / Google Workspace',
-  'Canva / 即梦 / 可灵 / 海螺 AI',
-]
-
-const computerFiles = [
-  { name: 'growth-playbook.md', size: '海外增长方法论' },
-  { name: 'community-map.csv', size: '用户与社群观察' },
-  { name: 'ai-video-pipeline.fig', size: 'AIGC 内容流程' },
-  { name: 'research-notes.pdf', size: '市场与产品研究' },
 ]
 
 function ModuleFrame({
   item,
   children,
   className = '',
+  showHero = true,
 }: {
   item: DesktopModule
   children: ReactNode
   className?: string
+  showHero?: boolean
 }) {
   return (
     <>
-      <div className="window-hero">
-        <img src={item.icon} width="82" height="82" alt="" />
-        <div>
-          <p className="window-kicker">AMI / {item.subtitle}</p>
-          <h2>{item.title}</h2>
+      {showHero ? (
+        <div className="window-hero">
+          <img src={item.icon} width="82" height="82" alt="" />
+          <div>
+            <p className="window-kicker">AMI / {item.subtitle}</p>
+            <h2>{item.title}</h2>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <div className={`module-content ${className}`.trim()}>{children}</div>
     </>
@@ -408,46 +702,12 @@ function ModuleFrame({
 
 function TavernWindow({ item, large = false }: { item: DesktopModule; large?: boolean }) {
   return (
-    <ModuleFrame item={item} className={large ? 'module-content-large tavern-content' : 'tavern-content'}>
-      <section className="module-panel tavern-menu-panel">
-        <div className="module-panel-heading">
-          <p>MENU BOARD</p>
-          <h3>今日供应</h3>
-        </div>
-        <div className="tavern-menu-list">
-          {tavernMenu.map((drink) => (
-            <article className="tavern-menu-item" key={drink.name}>
-              <span>{drink.meta}</span>
-              <h4>{drink.name}</h4>
-              <p>{drink.description}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="module-panel tavern-record-panel">
-        <div className="module-panel-heading">
-          <p>COUNTER LOG</p>
-          <h3>吧台记录</h3>
-        </div>
-        <ol className="tavern-record-list">
-          {tavernRecords.map((record) => (
-            <li key={record}>{record}</li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="module-panel tavern-shelf-panel">
-        <div className="module-panel-heading">
-          <p>COLLECTION</p>
-          <h3>收藏角</h3>
-        </div>
-        <div className="module-chip-list">
-          {tavernShelf.map((itemName) => (
-            <span key={itemName}>{itemName}</span>
-          ))}
-        </div>
-      </section>
+    <ModuleFrame
+      item={item}
+      className={large ? 'module-content-large tavern-content' : 'tavern-content'}
+      showHero={false}
+    >
+      {null}
     </ModuleFrame>
   )
 }
@@ -465,7 +725,7 @@ function ContactWindow({ item, large = false }: { item: DesktopModule; large?: b
             <a className="contact-channel-card" href={channel.href} key={channel.label}>
               <span>{channel.label}</span>
               <strong>{channel.value}</strong>
-              <p>{channel.detail}</p>
+              {channel.detail ? <p>{channel.detail}</p> : null}
             </a>
           ))}
         </div>
@@ -491,51 +751,12 @@ function ContactWindow({ item, large = false }: { item: DesktopModule; large?: b
 
 function ComputerWindow({ item, large = false }: { item: DesktopModule; large?: boolean }) {
   return (
-    <ModuleFrame item={item} className={large ? 'module-content-large computer-content' : 'computer-content'}>
-      <section className="module-panel computer-device-panel">
-        <div className="module-panel-heading">
-          <p>DEVICE PROFILE</p>
-          <h3>设备档案</h3>
-        </div>
-        <div className="computer-device-grid">
-          {computerDevices.map((device) => (
-            <div className="computer-device-item" key={device.label}>
-              <span>{device.label}</span>
-              <strong>{device.value}</strong>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="module-panel computer-tools-panel">
-        <div className="module-panel-heading">
-          <p>TOOLBAR</p>
-          <h3>常用工具</h3>
-        </div>
-        <div className="module-chip-list">
-          {computerTools.map((tool) => (
-            <span key={tool}>{tool}</span>
-          ))}
-        </div>
-      </section>
-
-      <section className="module-panel computer-files-panel">
-        <div className="module-panel-heading">
-          <p>FILES</p>
-          <h3>文件夹</h3>
-        </div>
-        <div className="computer-file-list">
-          {computerFiles.map((file) => (
-            <article className="computer-file-row" key={file.name}>
-              <span aria-hidden="true"></span>
-              <div>
-                <strong>{file.name}</strong>
-                <p>{file.size}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+    <ModuleFrame
+      item={item}
+      className={large ? 'module-content-large computer-content' : 'computer-content'}
+      showHero={false}
+    >
+      {null}
     </ModuleFrame>
   )
 }
@@ -584,7 +805,7 @@ function StandalonePage({ item }: { item: DesktopModule }) {
     return (
       <main className="standalone-shell resume-standalone">
         <ProfileResumePage standalone />
-        <CursorEffects />
+        <DeferredCursorEffects />
       </main>
     )
   }
@@ -601,7 +822,7 @@ function StandalonePage({ item }: { item: DesktopModule }) {
         </header>
         <ModuleContent item={item} large />
       </section>
-      <CursorEffects />
+      <DeferredCursorEffects />
     </main>
   )
 }
@@ -609,13 +830,50 @@ function StandalonePage({ item }: { item: DesktopModule }) {
 function PixelPortrait() {
   return (
     <div className="pixel-portrait" aria-label="陈境阳像素人物图" role="img">
-      <span className="portrait-pixel hair-a"></span>
-      <span className="portrait-pixel hair-b"></span>
-      <span className="portrait-pixel face"></span>
-      <span className="portrait-pixel eye-left"></span>
-      <span className="portrait-pixel eye-right"></span>
-      <span className="portrait-pixel jacket"></span>
-      <span className="portrait-pixel screen"></span>
+      <svg className="growth-vector-svg" viewBox="0 0 220 360" aria-hidden="true" focusable="false">
+        <rect className="growth-vector-frame" x="17" y="18" width="186" height="324" rx="30" />
+        <path
+          className="growth-vector-track"
+          d="M51 291 C70 247 92 250 102 208 C113 159 143 157 158 123 C169 98 177 78 184 54"
+        />
+        <path
+          className="growth-vector-pulse"
+          d="M51 291 C70 247 92 250 102 208 C113 159 143 157 158 123 C169 98 177 78 184 54"
+        />
+
+        <g className="growth-funnel">
+          <path className="growth-funnel-shell" d="M43 62 H144 L122 118 V171 L83 188 V118 Z" />
+          <path className="growth-funnel-fill" d="M58 81 H130 L116 112 H73 Z" />
+          <path className="growth-funnel-stem" d="M83 130 H122" />
+        </g>
+
+        <g className="growth-data-card growth-data-card-a">
+          <rect x="56" y="211" width="98" height="58" rx="16" />
+          <path d="M75 250 L91 235 L107 242 L132 222" />
+          <circle cx="75" cy="250" r="5" />
+          <circle cx="91" cy="235" r="5" />
+          <circle cx="107" cy="242" r="5" />
+          <circle cx="132" cy="222" r="5" />
+        </g>
+
+        <g className="growth-data-card growth-data-card-b">
+          <rect x="104" y="136" width="72" height="58" rx="14" />
+          <rect x="121" y="166" width="9" height="15" rx="3" />
+          <rect x="136" y="155" width="9" height="26" rx="3" />
+          <rect x="151" y="145" width="9" height="36" rx="3" />
+        </g>
+
+        <circle className="growth-node growth-node-a" cx="51" cy="291" r="15" />
+        <circle className="growth-node growth-node-b" cx="102" cy="208" r="13" />
+        <circle className="growth-node growth-node-c" cx="158" cy="123" r="13" />
+        <circle className="growth-node growth-node-d" cx="184" cy="54" r="15" />
+
+        <g className="growth-signal">
+          <path d="M40 314 H112" />
+          <path d="M40 328 H90" />
+          <path d="M40 342 H135" />
+        </g>
+      </svg>
     </div>
   )
 }
@@ -642,67 +900,161 @@ function AdvantageIcon({ type }: { type: string }) {
   )
 }
 
-function AdvantageFolder() {
-  const items = resumeStrengths.map((strength) => (
-    <article className="advantage-paper" key={strength.title}>
-      <AdvantageIcon type={strength.icon} />
-      <h3>{strength.title}</h3>
-      <p>{strength.detail}</p>
-    </article>
-  ))
-
+function ResumeStrengthCards() {
   return (
-    <div className="resume-folder-stage">
-      <Folder color="#002FA7" items={items} className="resume-folder" />
+    <div className="resume-strength-grid">
+      {resumeStrengths.map((strength) => (
+        <article className="resume-strength-card" key={strength.title}>
+          <AdvantageIcon type={strength.icon} />
+          <h3>{strength.title}</h3>
+          <p>{strength.detail}</p>
+          <strong>{strength.evidence}</strong>
+        </article>
+      ))}
     </div>
   )
 }
 
 function ProfileResumePage({ standalone = false }: { standalone?: boolean }) {
+  const resumeRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (standalone) {
+      return
+    }
+
+    const scrollContainer = resumeRef.current?.closest<HTMLElement>('.profile-window-body')
+    const usesNestedScroller =
+      scrollContainer && getComputedStyle(scrollContainer).overflowY !== 'visible'
+
+    if (usesNestedScroller) {
+      scrollContainer.scrollTo({ top: 0 })
+      return
+    }
+
+    window.scrollTo({ left: 0, top: 0 })
+  }, [standalone])
+
+  useResumePortfolioMotion(resumeRef)
+
   return (
-    <article className={standalone ? 'resume-page resume-page-standalone' : 'resume-page'}>
-      <section className="resume-hero resume-hero-lanyard-only" id="resume-top" aria-label="可拖拽个人工牌首页">
-        <div className="resume-lanyard-stage">
+    <article className={standalone ? 'resume-page resume-page-standalone' : 'resume-page'} ref={resumeRef}>
+      <section className="resume-hero resume-hero-profile" id="resume-top" aria-label="个人简历首页">
+        <span className="resume-opening-mask" aria-hidden="true"></span>
+        <div className="resume-hero-copy">
+          <h1>关于我自己</h1>
+          <p className="resume-hero-role">海外增长 / AI 产品运营 / 内容策略</p>
+          <p className="resume-hero-subtitle">
+            我关注海外用户增长、AI 产品落地与内容增长闭环，曾参与海外社媒矩阵、KOL 合作、SEO 内容、Discord 社区冷启动和 AI 产品运营项目。
+          </p>
+          <div className="resume-hero-actions">
+            <a className="resume-contact-button" href="#resume-projects">查看精选项目</a>
+            <a className="resume-contact-button resume-contact-button-secondary" href="#resume-contact">联系我</a>
+          </div>
+          <div className="resume-hero-tags" aria-label="能力标签">
+            <span>海外增长</span>
+            <span>AI 产品运营</span>
+            <span>KOL 合作</span>
+            <span>SEO</span>
+            <span>海外社区</span>
+            <span>AIGC 工作流</span>
+          </div>
+        </div>
+
+        <div className="resume-lanyard-panel" aria-label="可拖拽个人工牌">
           <Suspense fallback={<div className="lanyard-loading">ID CARD LOADING</div>}>
             <Lanyard position={[0, 0, 30]} gravity={[0, -42, 0]} fov={22} transparent={false} />
           </Suspense>
         </div>
       </section>
 
+      <section className="resume-section resume-results" id="resume-results">
+        <div className="resume-section-heading">
+          <span className="resume-section-en" aria-hidden="true">RESULT PROOF</span>
+          <p>01 / 核心成果</p>
+          <h2>用数据说明结果</h2>
+        </div>
+        <div className="resume-results-grid">
+          {resumeStats.map((stat) => (
+            <article className="resume-result-card" key={stat.label}>
+              <strong>{stat.value}</strong>
+              <span>{stat.label}</span>
+              <p>{stat.detail}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="resume-section resume-strengths" id="resume-strengths">
+        <div className="resume-section-heading">
+          <span className="resume-section-en" aria-hidden="true">CAPABILITY MAP</span>
+          <p>02 / 能力概览</p>
+          <h2>我能把增长闭环落地</h2>
+        </div>
+        <ResumeStrengthCards />
+      </section>
+
+      <section className="resume-section resume-projects" id="resume-projects">
+        <div className="resume-section-heading">
+          <span className="resume-section-en" aria-hidden="true">SELECTED WORK</span>
+          <p>03 / 精选项目</p>
+          <h2>我的项目</h2>
+        </div>
+        <div className="resume-project-grid">
+          {resumeProjects.map((project) => (
+            <article className="resume-project-card" key={project.name}>
+              <ProjectVisual type={project.visual} />
+              <div>
+                <p>{project.tag}</p>
+                <h3>{project.name}</h3>
+                <span>{project.metric}</span>
+                <p>{project.summary}</p>
+                <dl className="resume-project-case">
+                  <div>
+                    <dt>我的角色</dt>
+                    <dd>{project.role}</dd>
+                  </div>
+                  <div>
+                    <dt>核心动作</dt>
+                    <dd>{project.actions.join(' / ')}</dd>
+                  </div>
+                  <div>
+                    <dt>项目结果</dt>
+                    <dd>{project.result}</dd>
+                  </div>
+                </dl>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
       <section className="resume-section resume-experience" id="resume-experience">
         <div className="resume-section-heading">
-          <p>01 / 个人经历</p>
-          <h2>个人经历</h2>
+          <span className="resume-section-en" aria-hidden="true">EXPERIENCE ARC</span>
+          <p>04 / 个人经历</p>
+          <h2>从内容增长到产品落地</h2>
         </div>
-        <div className="resume-experience-layout">
-          <div className="resume-bio-card">
-            <PixelPortrait />
-            <div>
-              <h3>从内容增长到 AI 产品落地</h3>
-              <p>
-                我关注海外用户增长、AI 应用和产品运营。过去的实习与项目里，我做过海外社媒矩阵、KOL 合作、SEO 博客、社区冷启动、AI 绘画产品运营，也用数据分析和用户洞察支持业务决策。
-              </p>
-            </div>
-          </div>
-
-          <div className="resume-stats">
-            <CardSwap
-              width="100%"
-              height={300}
-              cardDistance={38}
-              verticalDistance={44}
-              delay={4200}
-              pauseOnHover
-              skewAmount={3}
-              easing="linear"
-            >
-              {resumeStats.map((stat) => (
-                <Card customClass="resume-stat-card" key={stat.label}>
-                  <strong>{stat.value}</strong>
-                  <span>{stat.label}</span>
-                </Card>
+        <div className="resume-bio-card">
+          <PixelPortrait />
+          <div className="resume-bio-copy">
+            <h3>管理学背景，偏增长和 AI 产品运营</h3>
+            <p>
+              我具备海外社媒运营、KOL 合作、SEO 内容、社区冷启动和数据分析经验，能从用户洞察、内容测试、渠道放大到数据复盘构建完整增长闭环。
+            </p>
+            <div className="resume-education-list" aria-label="教育经历">
+              <h4>教育经历</h4>
+              {resumeEducation.map((education) => (
+                <article className="resume-education-item" key={education.school}>
+                  <div>
+                    <strong>{education.school}</strong>
+                    <span>{education.period}</span>
+                  </div>
+                  <p>{education.meta}</p>
+                  <small>{education.detail}</small>
+                </article>
               ))}
-            </CardSwap>
+            </div>
           </div>
         </div>
 
@@ -722,40 +1074,30 @@ function ProfileResumePage({ standalone = false }: { standalone?: boolean }) {
         </div>
       </section>
 
-      <section className="resume-section resume-projects" id="resume-projects">
+      <section className="resume-section resume-method" id="resume-method">
         <div className="resume-section-heading">
-          <p>02 / 精选项目</p>
-          <h2>精选项目</h2>
+          <span className="resume-section-en" aria-hidden="true">GROWTH SYSTEM</span>
+          <p>05 / 增长工作流</p>
+          <h2>我的增长方法论</h2>
         </div>
-        <div className="resume-project-grid">
-          {resumeProjects.map((project) => (
-            <article className="resume-project-card" key={project.name}>
-              <ProjectVisual type={project.visual} />
-              <div>
-                <p>{project.tag}</p>
-                <h3>{project.name}</h3>
-                <span>{project.metric}</span>
-                <p>{project.summary}</p>
-              </div>
+        <div className="resume-method-grid">
+          {resumeWorkflow.map((item) => (
+            <article className="resume-method-card" key={item.step}>
+              <span>{item.step}</span>
+              <h3>{item.title}</h3>
+              <p>{item.detail}</p>
             </article>
           ))}
         </div>
       </section>
 
-      <section className="resume-section resume-strengths" id="resume-strengths">
-        <div className="resume-section-heading">
-          <p>03 / 个人优势</p>
-          <h2>个人优势</h2>
-        </div>
-        <AdvantageFolder />
-      </section>
-
       <section className="resume-contact-section" id="resume-contact">
-        <div>
-          <p>04 / 联系方式</p>
+        <div className="resume-contact-heading">
+          <span className="resume-section-en" aria-hidden="true">CONTACT SIGNAL</span>
+          <p>06 / 联系方式</p>
           <h2>把增长想法接上线</h2>
           <p>
-            如果你想聊海外增长、AI 产品、内容运营或一个需要被认真打磨的项目，可以从这里找到我。
+            我正在寻找海外增长、AI 产品运营、内容策略和用户增长相关机会。如果你想聊项目、岗位或作品集反馈，可以从这里找到我。
           </p>
         </div>
         <div className="resume-contact-grid">
@@ -843,7 +1185,28 @@ function App() {
   }
 
   function openWindow(id: WindowId) {
-    bringToFront(id)
+    zSeed.current += 1
+    const nextZIndex = zSeed.current
+    const desktopRect = desktopRef.current?.getBoundingClientRect()
+    const profileBounds =
+      id === 'profile' && desktopRect ? getProfileWindowBounds(desktopRect) : null
+
+    if (id === 'profile') {
+      window.scrollTo({ left: 0, top: 0 })
+    }
+
+    setWindows((current) =>
+      current.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              ...(profileBounds ?? {}),
+              isOpen: true,
+              zIndex: nextZIndex,
+            }
+          : item,
+      ),
+    )
   }
 
   function closeWindow(id: WindowId) {
@@ -1034,9 +1397,13 @@ function App() {
       return
     }
 
+    void loadFaultyTerminal()
+    void loadCursorEffects()
     const bootTimer = window.setTimeout(() => setIsBooting(false), bootDuration)
 
-    return () => clearTimeout(bootTimer)
+    return () => {
+      clearTimeout(bootTimer)
+    }
   }, [standaloneModule])
 
   if (standaloneModule) {
@@ -1047,37 +1414,51 @@ function App() {
     <main className={`site-shell ${isBooting ? 'is-booting' : ''}`}>
       <section className="desktop-frame" aria-label="阿迷的个人空间桌面">
         <div className="desktop" ref={desktopRef}>
-          <FaultyTerminal
-            className="desktop-terminal"
-            scale={1.8}
-            gridMul={terminalGridMul}
-            digitSize={1.7}
-            timeScale={0.4}
-            pause={false}
-            scanlineIntensity={0.4}
-            glitchAmount={1}
-            flickerAmount={1}
-            noiseAmp={0.8}
-            chromaticAberration={0}
-            dither={0}
-            curvature={0.13}
-            tint="#4049a9"
-            mouseReact
-            mouseStrength={0.2}
-            pageLoadAnimation={false}
-            brightness={0.7}
-          />
+          <Suspense
+            fallback={
+              <div
+                className="desktop-terminal desktop-terminal-fallback"
+                aria-hidden="true"
+              />
+            }
+          >
+            <FaultyTerminal
+              className="desktop-terminal"
+              scale={1.5}
+              gridMul={terminalGridMul}
+              digitSize={1}
+              timeScale={0.3}
+              pause={false}
+              scanlineIntensity={0.3}
+              glitchAmount={1}
+              flickerAmount={1}
+              noiseAmp={1}
+              chromaticAberration={0}
+              dither={0}
+              curvature={0.12}
+              tint="#3d43d5"
+              mouseReact
+              mouseStrength={0.1}
+              pageLoadAnimation
+              brightness={0.58}
+            />
+          </Suspense>
 
           <nav className="desktop-icons" aria-label="主页图标">
             {modules.map((item) => (
               <button
-                className="desktop-icon cursor-target"
+                className="desktop-icon"
                 key={item.id}
                 type="button"
                 onClick={() => openWindow(item.id)}
                 aria-label={`打开${item.title}`}
               >
-                <img src={item.icon} width="88" height="88" alt="" />
+                <img
+                  src={item.icon}
+                  width="88"
+                  height="88"
+                  alt=""
+                />
                 <span>{item.title}</span>
               </button>
             ))}
@@ -1167,7 +1548,7 @@ function App() {
         </div>
       </section>
       {isBooting ? <BootOverlay /> : null}
-      {!isBooting ? <CursorEffects /> : null}
+      <DeferredCursorEffects />
     </main>
   )
 }

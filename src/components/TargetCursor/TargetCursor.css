@@ -1,10 +1,6 @@
-@media (pointer: fine) {
-  html,
-  html *,
-  body,
-  body * {
-    cursor: none !important;
-  }
+.custom-cursor-enabled,
+.custom-cursor-enabled * {
+  cursor: none !important;
 }
 
 .target-cursor-wrapper {
@@ -42,25 +38,25 @@
 }
 
 .corner-tl {
-  transform: translate(-150%, -150%);
   border-right: none;
   border-bottom: none;
+  transform: translate(-150%, -150%);
 }
 
 .corner-tr {
-  transform: translate(50%, -150%);
-  border-left: none;
   border-bottom: none;
+  border-left: none;
+  transform: translate(50%, -150%);
 }
 
 .corner-br {
-  transform: translate(50%, 50%);
-  border-left: none;
   border-top: none;
+  border-left: none;
+  transform: translate(50%, 50%);
 }
 
 .corner-bl {
-  transform: translate(-150%, 50%);
-  border-right: none;
   border-top: none;
+  border-right: none;
+  transform: translate(-150%, 50%);
 }

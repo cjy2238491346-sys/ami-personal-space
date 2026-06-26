@@ -31,21 +31,24 @@ export default function Noise({
       return
     }
 
-    let frame = 0
     let animationId = 0
-    const canvasSize = 1024
+    let lastDrawTime = 0
+    const canvasSize = Math.max(128, Math.min(512, Math.round(patternSize * 2)))
+    const refreshEveryMs = Math.max(50, patternRefreshInterval * (1000 / 24))
 
     const resize = () => {
       canvas.width = canvasSize
       canvas.height = canvasSize
       canvas.style.width = '100vw'
       canvas.style.height = '100vh'
+      canvas.style.transform = `scale(${patternScaleX}, ${patternScaleY})`
+      canvas.style.transformOrigin = 'center'
     }
 
-    const drawGrain = () => {
-      const imageData = context.createImageData(canvasSize, canvasSize)
-      const { data } = imageData
+    const imageData = context.createImageData(canvasSize, canvasSize)
+    const { data } = imageData
 
+    const drawGrain = () => {
       for (let index = 0; index < data.length; index += 4) {
         const value = Math.random() * 255
         data[index] = value
@@ -57,18 +60,19 @@ export default function Noise({
       context.putImageData(imageData, 0, 0)
     }
 
-    const loop = () => {
-      if (frame % patternRefreshInterval === 0) {
+    const loop = (time: number) => {
+      if (time - lastDrawTime >= refreshEveryMs) {
         drawGrain()
+        lastDrawTime = time
       }
 
-      frame += 1
       animationId = window.requestAnimationFrame(loop)
     }
 
     window.addEventListener('resize', resize)
     resize()
-    loop()
+    drawGrain()
+    animationId = window.requestAnimationFrame(loop)
 
     return () => {
       window.removeEventListener('resize', resize)

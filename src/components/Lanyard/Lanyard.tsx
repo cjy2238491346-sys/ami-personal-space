@@ -6,7 +6,6 @@ import {
   useState,
   type MouseEvent,
   type PointerEvent,
-  type CSSProperties,
 } from 'react'
 import './Lanyard.css'
 
@@ -33,10 +32,6 @@ type DragState = {
   pointerId: number
   offsetX: number
   offsetY: number
-}
-
-type LanyardStyle = CSSProperties & {
-  '--lanyard-avatar-url': string
 }
 
 const initialStage: StageSize = { width: 1000, height: 700 }
@@ -131,9 +126,7 @@ export default function Lanyard({ position, gravity, fov, transparent }: Lanyard
     top: `${badge.y}px`,
     transform: `translate(-50%, -50%) translate(${cursorOffset.x}px, ${cursorOffset.y}px) rotate(${tilt}deg)`,
   }
-  const wrapperStyle: LanyardStyle = {
-    '--lanyard-avatar-url': `url("${import.meta.env.BASE_URL}assets/avatar-original.jpg")`,
-  }
+  const avatarUrl = `${import.meta.env.BASE_URL}assets/avatar-profile.jpg`
 
   const moveBadge = useCallback(
     (clientX: number, clientY: number) => {
@@ -260,13 +253,12 @@ export default function Lanyard({ position, gravity, fov, transparent }: Lanyard
   }
 
   return (
-    <div
-      className="lanyard-wrapper"
-      ref={stageRef}
-      style={wrapperStyle}
-      onMouseMove={handleStageMouseMove}
-      onMouseLeave={handleStageMouseLeave}
-    >
+      <div
+        className="lanyard-wrapper"
+        ref={stageRef}
+        onMouseMove={handleStageMouseMove}
+        onMouseLeave={handleStageMouseLeave}
+      >
       <svg className="lanyard-band" viewBox={`0 0 ${stage.width} ${stage.height}`} aria-hidden="true">
         <path className="lanyard-band-shadow" d={bandPaths.left} />
         <path className="lanyard-band-shadow" d={bandPaths.right} />
@@ -289,22 +281,19 @@ export default function Lanyard({ position, gravity, fov, transparent }: Lanyard
         onDragStart={(event) => event.preventDefault()}
       >
         <span className="lanyard-hole" aria-hidden="true" />
-          <span className="lanyard-card">
-            <span className="lanyard-card-header">
+        <span className="lanyard-card">
+          <span className="lanyard-card-header">
             <span>个人工牌</span>
-            <span>AI 运营</span>
           </span>
           <span className="lanyard-card-main">
-            <span className="lanyard-avatar" aria-label="陈境阳像素粒子头像" role="img"></span>
-            <span className="lanyard-name">陈境阳</span>
-            <span className="lanyard-role">海外增长 / 产品运营</span>
-            <span className="lanyard-tags">
-              <span>内容增长</span>
-              <span>搜索优化</span>
-              <span>产品运营</span>
+            <span className="lanyard-profile-panel">
+              <span className="lanyard-avatar">
+                <img src={avatarUrl} alt="陈境阳头像" />
+              </span>
+              <span className="lanyard-name">陈境阳</span>
+              <span className="lanyard-role">海外增长 / 产品运营</span>
             </span>
           </span>
-          <span className="lanyard-card-footer">beilinchenjingyang@163.com</span>
         </span>
       </button>
     </div>

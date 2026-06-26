@@ -13,7 +13,6 @@ type TargetCursorProps = {
   hideDefaultCursor?: boolean
   hoverDuration?: number
   parallaxOn?: boolean
-  targetStrength?: number
   cursorColor?: string
   cursorColorOnTarget?: string
 }
@@ -52,13 +51,16 @@ const getContainingBlockOffset = (block: HTMLElement | null) => {
 }
 
 function isMobileDevice() {
+  if (typeof window === 'undefined') {
+    return false
+  }
+
   const hasTouchScreen = 'ontouchstart' in window || navigator.maxTouchPoints > 0
   const isSmallScreen = window.innerWidth <= 768
-  const userAgent = navigator.userAgent || navigator.vendor
+  const userAgent = navigator.userAgent || ''
   const mobileRegex = /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i
-  const isMobileUserAgent = mobileRegex.test(userAgent.toLowerCase())
 
-  return (hasTouchScreen && isSmallScreen) || isMobileUserAgent
+  return (hasTouchScreen && isSmallScreen) || mobileRegex.test(userAgent.toLowerCase())
 }
 
 export default function TargetCursor({
@@ -67,24 +69,19 @@ export default function TargetCursor({
   hideDefaultCursor = true,
   hoverDuration = 0.2,
   parallaxOn = true,
-  targetStrength = 1,
   cursorColor = '#ffffff',
   cursorColorOnTarget,
 }: TargetCursorProps) {
   const cursorRef = useRef<HTMLDivElement | null>(null)
-  const dotRef = useRef<HTMLDivElement | null>(null)
   const cornersRef = useRef<NodeListOf<HTMLDivElement> | null>(null)
   const spinTl = useRef<gsap.core.Timeline | null>(null)
+  const dotRef = useRef<HTMLDivElement | null>(null)
   const containingBlockRef = useRef<HTMLElement | null>(null)
   const targetCornerPositionsRef = useRef<CornerPosition[] | null>(null)
   const tickerFnRef = useRef<(() => void) | null>(null)
   const activeStrengthRef = useRef({ current: 0 })
 
   const isMobile = useMemo(() => isMobileDevice(), [])
-  const boundedTargetStrength = useMemo(
-    () => Math.min(Math.max(targetStrength, 0.2), 1),
-    [targetStrength],
-  )
   const constants = useMemo(
     () => ({
       borderWidth: 3,
@@ -103,25 +100,27 @@ export default function TargetCursor({
     )
 
     gsap.to(cursorRef.current, {
-      x: x - offsetX,
-      y: y - offsetY,
       duration: 0.1,
       ease: 'power3.out',
+      x: x - offsetX,
+      y: y - offsetY,
     })
   }, [])
 
   useEffect(() => {
     if (isMobile || !cursorRef.current) {
-      return
+      return undefined
     }
 
     const cursor = cursorRef.current
     const originalBodyCursor = document.body.style.cursor
     const originalDocumentCursor = document.documentElement.style.cursor
+    const customCursorClassName = 'custom-cursor-enabled'
 
     if (hideDefaultCursor) {
       document.body.style.cursor = 'none'
       document.documentElement.style.cursor = 'none'
+      document.documentElement.classList.add(customCursorClassName)
     }
 
     cornersRef.current = cursor.querySelectorAll('.target-cursor-corner')
@@ -143,30 +142,23 @@ export default function TargetCursor({
 
     const initialOffset = getOffset()
     gsap.set(cursor, {
-      xPercent: -50,
-      yPercent: -50,
       x: window.innerWidth / 2 - initialOffset.x,
+      xPercent: -50,
       y: window.innerHeight / 2 - initialOffset.y,
+      yPercent: -50,
     })
 
     const createSpinTimeline = () => {
-      if (spinTl.current) {
-        spinTl.current.kill()
-      }
-
+      spinTl.current?.kill()
       spinTl.current = gsap
         .timeline({ repeat: -1 })
-        .to(cursor, { rotation: '+=360', duration: spinDuration, ease: 'none' })
+        .to(cursor, { duration: spinDuration, ease: 'none', rotation: '+=360' })
     }
 
     createSpinTimeline()
 
     const tickerFn = () => {
-      if (
-        !targetCornerPositionsRef.current ||
-        !cursorRef.current ||
-        !cornersRef.current
-      ) {
+      if (!targetCornerPositionsRef.current || !cursorRef.current || !cornersRef.current) {
         return
       }
 
@@ -183,20 +175,24 @@ export default function TargetCursor({
       corners.forEach((corner, index) => {
         const currentX = Number(gsap.getProperty(corner, 'x'))
         const currentY = Number(gsap.getProperty(corner, 'y'))
-        const targetX = targetCornerPositionsRef.current?.[index].x ?? 0
-        const targetY = targetCornerPositionsRef.current?.[index].y ?? 0
-        const finalX =
-          currentX + ((targetX - cursorX) * boundedTargetStrength - currentX) * strength
-        const finalY =
-          currentY + ((targetY - cursorY) * boundedTargetStrength - currentY) * strength
+        const targetPosition = targetCornerPositionsRef.current?.[index]
+
+        if (!targetPosition) {
+          return
+        }
+
+        const targetX = targetPosition.x - cursorX
+        const targetY = targetPosition.y - cursorY
+        const finalX = currentX + (targetX - currentX) * strength
+        const finalY = currentY + (targetY - currentY) * strength
         const duration = strength >= 0.99 ? (parallaxOn ? 0.2 : 0) : 0.05
 
         gsap.to(corner, {
-          x: finalX,
-          y: finalY,
           duration,
           ease: duration === 0 ? 'none' : 'power1.out',
           overwrite: 'auto',
+          x: finalX,
+          y: finalY,
         })
       })
     }
@@ -232,8 +228,8 @@ export default function TargetCursor({
         return
       }
 
-      gsap.to(dotRef.current, { scale: 0.7, duration: 0.3 })
-      gsap.to(cursor, { scale: 0.9, duration: 0.2 })
+      gsap.to(dotRef.current, { duration: 0.3, scale: 0.7 })
+      gsap.to(cursor, { duration: 0.2, scale: 0.9 })
     }
 
     const mouseUpHandler = () => {
@@ -241,8 +237,8 @@ export default function TargetCursor({
         return
       }
 
-      gsap.to(dotRef.current, { scale: 1, duration: 0.3 })
-      gsap.to(cursor, { scale: 1, duration: 0.2 })
+      gsap.to(dotRef.current, { duration: 0.3, scale: 1 })
+      gsap.to(cursor, { duration: 0.2, scale: 1 })
     }
 
     window.addEventListener('mousedown', mouseDownHandler)
@@ -340,15 +336,17 @@ export default function TargetCursor({
       })
 
       corners.forEach((corner, index) => {
+        const targetPosition = targetCornerPositionsRef.current?.[index]
+
+        if (!targetPosition) {
+          return
+        }
+
         gsap.to(corner, {
-          x:
-            ((targetCornerPositionsRef.current?.[index].x ?? 0) - cursorX) *
-            boundedTargetStrength,
-          y:
-            ((targetCornerPositionsRef.current?.[index].y ?? 0) - cursorY) *
-            boundedTargetStrength,
           duration: 0.2,
           ease: 'power2.out',
+          x: targetPosition.x - cursorX,
+          y: targetPosition.y - cursorY,
         })
       })
 
@@ -390,10 +388,10 @@ export default function TargetCursor({
             timeline.to(
               corner,
               {
-                x: positions[index].x,
-                y: positions[index].y,
                 duration: 0.3,
                 ease: 'power3.out',
+                x: positions[index].x,
+                y: positions[index].y,
               },
               0,
             )
@@ -406,22 +404,23 @@ export default function TargetCursor({
               gsap.getProperty(cursorRef.current, 'rotation'),
             )
             const normalizedRotation = currentRotation % 360
+
             spinTl.current.kill()
             spinTl.current = gsap
               .timeline({ repeat: -1 })
               .to(cursorRef.current, {
-                rotation: '+=360',
                 duration: spinDuration,
                 ease: 'none',
+                rotation: '+=360',
               })
 
             gsap.to(cursorRef.current, {
-              rotation: normalizedRotation + 360,
               duration: spinDuration * (1 - normalizedRotation / 360),
               ease: 'none',
               onComplete: () => {
                 spinTl.current?.restart()
               },
+              rotation: normalizedRotation + 360,
             })
           }
 
@@ -455,23 +454,23 @@ export default function TargetCursor({
       window.removeEventListener('mousedown', mouseDownHandler)
       window.removeEventListener('mouseup', mouseUpHandler)
 
-      if (activeTarget) {
-        cleanupTarget(activeTarget)
-      }
-
       if (resumeTimeout) {
         clearTimeout(resumeTimeout)
+      }
+
+      if (activeTarget) {
+        cleanupTarget(activeTarget)
       }
 
       spinTl.current?.kill()
       document.body.style.cursor = originalBodyCursor
       document.documentElement.style.cursor = originalDocumentCursor
+      document.documentElement.classList.remove(customCursorClassName)
       targetCornerPositionsRef.current = null
       activeStrength.current = 0
     }
   }, [
     constants,
-    boundedTargetStrength,
     cursorColor,
     cursorColorOnTarget,
     hideDefaultCursor,
@@ -484,31 +483,29 @@ export default function TargetCursor({
   ])
 
   useEffect(() => {
-    if (isMobile || !cursorRef.current || !spinTl.current) {
+    if (isMobile || !cursorRef.current || !spinTl.current || !spinTl.current.isActive()) {
       return
     }
 
-    if (spinTl.current.isActive()) {
-      spinTl.current.kill()
-      spinTl.current = gsap
-        .timeline({ repeat: -1 })
-        .to(cursorRef.current, {
-          rotation: '+=360',
-          duration: spinDuration,
-          ease: 'none',
-        })
-    }
-  }, [isMobile, spinDuration])
+    spinTl.current.kill()
+    spinTl.current = gsap
+      .timeline({ repeat: -1 })
+      .to(cursorRef.current, {
+        duration: spinDuration,
+        ease: 'none',
+        rotation: '+=360',
+      })
+  }, [spinDuration, isMobile])
 
   if (isMobile) {
     return null
   }
 
   return (
-    <div ref={cursorRef} className="target-cursor-wrapper" aria-hidden="true">
+    <div className="target-cursor-wrapper" ref={cursorRef}>
       <div
-        ref={dotRef}
         className="target-cursor-dot"
+        ref={dotRef}
         style={{ backgroundColor: cursorColor }}
       />
       <div className="target-cursor-corner corner-tl" style={{ borderColor: cursorColor }} />

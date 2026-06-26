@@ -36,9 +36,10 @@ export default function CursorEffects() {
         return
       }
 
-      const nextParticles = Array.from({ length: 18 }, (_, index) => {
-        const angle = (Math.PI * 2 * index) / 18 + Math.random() * 0.34
-        const distance = 28 + Math.random() * 46
+      const particleCount = 12
+      const nextParticles = Array.from({ length: particleCount }, (_, index) => {
+        const angle = (Math.PI * 2 * index) / particleCount + Math.random() * 0.3
+        const distance = 24 + Math.random() * 38
 
         return {
           id: idRef.current++,
@@ -57,12 +58,12 @@ export default function CursorEffects() {
         setParticles((current) =>
           current.filter((particle) => !ids.has(particle.id)),
         )
-      }, 760)
+      }, 640)
 
       timeoutsRef.current.push(cleanupTimeout)
     }
 
-    window.addEventListener('pointerdown', handlePointerDown)
+    window.addEventListener('pointerdown', handlePointerDown, { passive: true })
 
     return () => {
       window.removeEventListener('pointerdown', handlePointerDown)
@@ -74,11 +75,10 @@ export default function CursorEffects() {
   return (
     <>
       <TargetCursor
-        spinDuration={2}
+        spinDuration={3.8}
         hideDefaultCursor
-        hoverDuration={0.26}
-        parallaxOn
-        targetStrength={0.86}
+        parallaxOn={false}
+        targetSelector=".cursor-target"
         cursorColor="#ffffff"
         cursorColorOnTarget="#002FA7"
       />

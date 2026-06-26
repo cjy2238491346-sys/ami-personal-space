@@ -261,7 +261,7 @@ function hexToRgb(hex: string) {
 }
 
 function getDevicePixelRatio() {
-  return Math.min(window.devicePixelRatio || 1, 2)
+  return Math.min(window.devicePixelRatio || 1, 1.5)
 }
 
 export default function FaultyTerminal({
@@ -379,8 +379,36 @@ export default function FaultyTerminal({
     resizeObserver.observe(target)
     resize()
 
-    const update = (time: number) => {
+    let isDocumentVisible = document.visibilityState !== 'hidden'
+    let isElementVisible = true
+
+    function startLoop() {
+      if (rafRef.current || !isDocumentVisible || !isElementVisible) {
+        return
+      }
+
       rafRef.current = requestAnimationFrame(update)
+    }
+
+    function stopLoop() {
+      if (!rafRef.current) {
+        return
+      }
+
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = 0
+    }
+
+    function syncLoop() {
+      if (isDocumentVisible && isElementVisible) {
+        startLoop()
+      } else {
+        stopLoop()
+      }
+    }
+
+    const update = (time: number) => {
+      rafRef.current = 0
 
       if (pageLoadAnimation && loadAnimationStartRef.current === 0) {
         loadAnimationStartRef.current = time
@@ -414,17 +442,39 @@ export default function FaultyTerminal({
       }
 
       renderer.render({ scene: mesh })
+      startLoop()
     }
 
-    rafRef.current = requestAnimationFrame(update)
     target.appendChild(gl.canvas)
+    startLoop()
+
+    const visibilityObserver =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver(
+            ([entry]) => {
+              isElementVisible = entry ? entry.isIntersecting : true
+              syncLoop()
+            },
+            { threshold: 0.01 },
+          )
+    visibilityObserver?.observe(target)
+
+    const handleVisibilityChange = () => {
+      isDocumentVisible = document.visibilityState !== 'hidden'
+      syncLoop()
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
 
     if (mouseReact) {
-      target.addEventListener('mousemove', handleMouseMove)
+      target.addEventListener('mousemove', handleMouseMove, { passive: true })
     }
 
     return () => {
-      cancelAnimationFrame(rafRef.current)
+      stopLoop()
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      visibilityObserver?.disconnect()
       resizeObserver.disconnect()
 
       if (mouseReact) {
