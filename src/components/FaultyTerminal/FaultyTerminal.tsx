@@ -289,6 +289,7 @@ export default function FaultyTerminal({
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mouseRef = useRef({ x: 0.5, y: 0.5 })
   const smoothMouseRef = useRef({ x: 0.5, y: 0.5 })
+  const boundsRef = useRef({ height: 1, left: 0, top: 0, width: 1 })
   const frozenTimeRef = useRef(0)
   const rafRef = useRef(0)
   const loadAnimationStartRef = useRef(0)
@@ -307,7 +308,7 @@ export default function FaultyTerminal({
       return
     }
 
-    const rect = container.getBoundingClientRect()
+    const rect = boundsRef.current
     const x = (event.clientX - rect.left) / rect.width
     const y = 1 - (event.clientY - rect.top) / rect.height
 
@@ -366,7 +367,18 @@ export default function FaultyTerminal({
 
     const mesh = new Mesh(gl, { geometry, program })
 
+    function syncBounds() {
+      const rect = target.getBoundingClientRect()
+      boundsRef.current = {
+        height: Math.max(rect.height, 1),
+        left: rect.left,
+        top: rect.top,
+        width: Math.max(rect.width, 1),
+      }
+    }
+
     function resize() {
+      syncBounds()
       renderer.setSize(target.offsetWidth, target.offsetHeight)
       program.uniforms.iResolution.value = new Color(
         gl.canvas.width,
@@ -466,6 +478,7 @@ export default function FaultyTerminal({
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('scroll', syncBounds, { passive: true })
 
     if (mouseReact) {
       target.addEventListener('mousemove', handleMouseMove, { passive: true })
@@ -474,6 +487,7 @@ export default function FaultyTerminal({
     return () => {
       stopLoop()
       document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('scroll', syncBounds)
       visibilityObserver?.disconnect()
       resizeObserver.disconnect()
 

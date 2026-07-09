@@ -22,6 +22,7 @@ type BurstStyle = CSSProperties & {
 export default function CursorEffects() {
   const [particles, setParticles] = useState<BurstParticle[]>([])
   const idRef = useRef(0)
+  const lastBurstAtRef = useRef(0)
   const timeoutsRef = useRef<number[]>([])
 
   useEffect(() => {
@@ -36,10 +37,19 @@ export default function CursorEffects() {
         return
       }
 
-      const particleCount = 12
+      const now = performance.now()
+
+      if (now - lastBurstAtRef.current < 80) {
+        return
+      }
+
+      lastBurstAtRef.current = now
+
+      const maxParticles = 42
+      const particleCount = 7
       const nextParticles = Array.from({ length: particleCount }, (_, index) => {
         const angle = (Math.PI * 2 * index) / particleCount + Math.random() * 0.3
-        const distance = 24 + Math.random() * 38
+        const distance = 22 + Math.random() * 30
 
         return {
           id: idRef.current++,
@@ -47,11 +57,11 @@ export default function CursorEffects() {
           y: event.clientY,
           dx: Math.cos(angle) * distance,
           dy: Math.sin(angle) * distance,
-          size: 5 + Math.random() * 5,
+          size: 4 + Math.random() * 4,
         }
       })
 
-      setParticles((current) => [...current, ...nextParticles])
+      setParticles((current) => [...current, ...nextParticles].slice(-maxParticles))
 
       const cleanupTimeout = window.setTimeout(() => {
         const ids = new Set(nextParticles.map((particle) => particle.id))

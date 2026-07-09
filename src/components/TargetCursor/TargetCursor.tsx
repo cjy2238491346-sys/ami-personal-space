@@ -80,6 +80,9 @@ export default function TargetCursor({
   const targetCornerPositionsRef = useRef<CornerPosition[] | null>(null)
   const tickerFnRef = useRef<(() => void) | null>(null)
   const activeStrengthRef = useRef({ current: 0 })
+  const offsetRef = useRef({ x: 0, y: 0 })
+  const quickToXRef = useRef<((value: number) => void) | null>(null)
+  const quickToYRef = useRef<((value: number) => void) | null>(null)
 
   const isMobile = useMemo(() => isMobileDevice(), [])
   const constants = useMemo(
@@ -95,16 +98,17 @@ export default function TargetCursor({
       return
     }
 
-    const { x: offsetX, y: offsetY } = getContainingBlockOffset(
-      containingBlockRef.current,
-    )
+    const { x: offsetX, y: offsetY } = offsetRef.current
+    const nextX = x - offsetX
+    const nextY = y - offsetY
 
-    gsap.to(cursorRef.current, {
-      duration: 0.1,
-      ease: 'power3.out',
-      x: x - offsetX,
-      y: y - offsetY,
-    })
+    if (quickToXRef.current && quickToYRef.current) {
+      quickToXRef.current(nextX)
+      quickToYRef.current(nextY)
+      return
+    }
+
+    gsap.set(cursorRef.current, { x: nextX, y: nextY })
   }, [])
 
   useEffect(() => {
@@ -127,10 +131,23 @@ export default function TargetCursor({
     containingBlockRef.current = getContainingBlock(cursor)
 
     const activeStrength = activeStrengthRef.current
-    const getOffset = () => getContainingBlockOffset(containingBlockRef.current)
+    const refreshOffset = () => {
+      offsetRef.current = getContainingBlockOffset(containingBlockRef.current)
+      return offsetRef.current
+    }
+    const getOffset = () => offsetRef.current
     let activeTarget: HTMLElement | null = null
     let currentLeaveHandler: (() => void) | null = null
     let resumeTimeout = 0
+
+    quickToXRef.current = gsap.quickTo(cursor, 'x', {
+      duration: 0.08,
+      ease: 'power3.out',
+    })
+    quickToYRef.current = gsap.quickTo(cursor, 'y', {
+      duration: 0.08,
+      ease: 'power3.out',
+    })
 
     const cleanupTarget = (target: HTMLElement) => {
       if (currentLeaveHandler) {
@@ -140,7 +157,7 @@ export default function TargetCursor({
       currentLeaveHandler = null
     }
 
-    const initialOffset = getOffset()
+    const initialOffset = refreshOffset()
     gsap.set(cursor, {
       x: window.innerWidth / 2 - initialOffset.x,
       xPercent: -50,
@@ -187,9 +204,14 @@ export default function TargetCursor({
         const finalY = currentY + (targetY - currentY) * strength
         const duration = strength >= 0.99 ? (parallaxOn ? 0.2 : 0) : 0.05
 
+        if (duration === 0) {
+          gsap.set(corner, { x: finalX, y: finalY })
+          return
+        }
+
         gsap.to(corner, {
           duration,
-          ease: duration === 0 ? 'none' : 'power1.out',
+          ease: 'power1.out',
           overwrite: 'auto',
           x: finalX,
           y: finalY,
@@ -207,6 +229,7 @@ export default function TargetCursor({
         return
       }
 
+      refreshOffset()
       const { x: offsetX, y: offsetY } = getOffset()
       const mouseX = Number(gsap.getProperty(cursorRef.current, 'x')) + offsetX
       const mouseY = Number(gsap.getProperty(cursorRef.current, 'y')) + offsetY
@@ -228,8 +251,8 @@ export default function TargetCursor({
         return
       }
 
-      gsap.to(dotRef.current, { duration: 0.3, scale: 0.7 })
-      gsap.to(cursor, { duration: 0.2, scale: 0.9 })
+      gsap.to(dotRef.current, { duration: 0.3, overwrite: 'auto', scale: 0.7 })
+      gsap.to(cursor, { duration: 0.2, overwrite: 'auto', scale: 0.9 })
     }
 
     const mouseUpHandler = () => {
@@ -237,8 +260,8 @@ export default function TargetCursor({
         return
       }
 
-      gsap.to(dotRef.current, { duration: 0.3, scale: 1 })
-      gsap.to(cursor, { duration: 0.2, scale: 1 })
+      gsap.to(dotRef.current, { duration: 0.3, overwrite: 'auto', scale: 1 })
+      gsap.to(cursor, { duration: 0.2, overwrite: 'auto', scale: 1 })
     }
 
     window.addEventListener('mousedown', mouseDownHandler)
@@ -438,6 +461,7 @@ export default function TargetCursor({
 
     const resizeHandler = () => {
       containingBlockRef.current = getContainingBlock(cursor)
+      refreshOffset()
     }
 
     window.addEventListener('resize', resizeHandler)
@@ -463,6 +487,8 @@ export default function TargetCursor({
       }
 
       spinTl.current?.kill()
+      quickToXRef.current = null
+      quickToYRef.current = null
       document.body.style.cursor = originalBodyCursor
       document.documentElement.style.cursor = originalDocumentCursor
       document.documentElement.classList.remove(customCursorClassName)

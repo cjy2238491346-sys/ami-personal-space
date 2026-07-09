@@ -66,6 +66,10 @@
     transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.lanyard-wrapper:not(.is-settled) .lanyard-badge {
+  transition: none;
+}
+
 .lanyard-badge.is-dragging {
   cursor: grabbing;
   transition: none;

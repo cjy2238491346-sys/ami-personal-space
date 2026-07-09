@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -54,8 +55,9 @@ export default function Lanyard({ position, gravity, fov, transparent }: Lanyard
   const [badge, setBadge] = useState<BadgePosition>(initialPosition)
   const [cursorOffset, setCursorOffset] = useState({ x: 0, y: 0 })
   const [dragging, setDragging] = useState(false)
+  const [isSettled, setIsSettled] = useState(false)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const stageElement = stageRef.current
 
     if (!stageElement) {
@@ -87,11 +89,15 @@ export default function Lanyard({ position, gravity, fov, transparent }: Lanyard
     }
 
     updateStage()
+    const settleFrame = window.requestAnimationFrame(() => setIsSettled(true))
 
     const observer = new ResizeObserver(updateStage)
     observer.observe(stageElement)
 
-    return () => observer.disconnect()
+    return () => {
+      window.cancelAnimationFrame(settleFrame)
+      observer.disconnect()
+    }
   }, [])
 
   const bandPaths = useMemo(() => {
@@ -254,7 +260,7 @@ export default function Lanyard({ position, gravity, fov, transparent }: Lanyard
 
   return (
       <div
-        className="lanyard-wrapper"
+        className={`lanyard-wrapper${isSettled ? ' is-settled' : ''}`}
         ref={stageRef}
         onMouseMove={handleStageMouseMove}
         onMouseLeave={handleStageMouseLeave}

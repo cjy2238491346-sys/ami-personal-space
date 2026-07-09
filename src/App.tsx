@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type RefObject, type ReactNode } from 'react'
+import Lanyard from './components/Lanyard/Lanyard'
 import Noise from './components/Noise/Noise'
 import './App.css'
 
@@ -6,7 +7,21 @@ const loadCursorEffects = () => import('./components/CursorEffects/CursorEffects
 const loadFaultyTerminal = () => import('./components/FaultyTerminal/FaultyTerminal')
 const CursorEffects = lazy(loadCursorEffects)
 const FaultyTerminal = lazy(loadFaultyTerminal)
-const Lanyard = lazy(() => import('./components/Lanyard/Lanyard'))
+
+class RenderErrorBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false }
+
+  static getDerivedStateFromError() {
+    return { hasError: true }
+  }
+
+  render() {
+    return this.state.hasError ? this.props.fallback : this.props.children
+  }
+}
 
 function DeferredCursorEffects() {
   return (
@@ -248,6 +263,39 @@ function getProfileWindowBounds(desktopRect: DOMRect) {
   }
 }
 
+function getModuleWindowBounds(id: WindowId, desktopRect: DOMRect) {
+  if (id === 'profile') {
+    return getProfileWindowBounds(desktopRect)
+  }
+
+  const compact = desktopRect.width < 860
+  const leftMargin = compact ? 20 : 28
+  const rightReserved = compact ? 20 : 178
+  const bottomMargin = 28
+  const availableWidth = Math.max(
+    minWindowWidth,
+    desktopRect.width - leftMargin - rightReserved,
+  )
+  const availableHeight = Math.max(
+    minWindowHeight,
+    desktopRect.height - bottomMargin - 28,
+  )
+  const preferred = {
+    computer: { height: 650, width: 940, y: 34 },
+    contact: { height: 560, width: 780, y: 48 },
+    tavern: { height: 560, width: 780, y: 42 },
+  }[id]
+  const width = clamp(preferred.width, minWindowWidth, availableWidth)
+  const height = clamp(preferred.height, minWindowHeight, availableHeight)
+
+  return {
+    height,
+    width,
+    x: clamp(leftMargin, 20, desktopRect.width - width - 20),
+    y: clamp(preferred.y, 20, desktopRect.height - height - 20),
+  }
+}
+
 const resumeStats = [
   { value: '9.1W+', label: '海外社媒粉丝', detail: '参与海外社媒矩阵增长' },
   { value: '200W+', label: 'KOL合作曝光', detail: '协助 20W+ 粉丝级 KOL 合作' },
@@ -450,10 +498,11 @@ function useResumePortfolioMotion(resumeRef: RefObject<HTMLElement | null>) {
         gsap.set(heroActions, { autoAlpha: 0, y: 34 })
         gsap.set(heroTags, { autoAlpha: 0, scale: 0.86, y: 24 })
         gsap.set(heroPanel, {
-          clipPath: 'inset(0 0 100% 0 round 26px)',
-          rotateZ: -3,
-          scale: 0.92,
-          y: 74,
+          autoAlpha: 1,
+          clipPath: 'inset(0 0 0% 0 round 26px)',
+          rotateZ: 0,
+          scale: 1,
+          y: 0,
         })
 
         gsap
@@ -491,18 +540,6 @@ function useResumePortfolioMotion(resumeRef: RefObject<HTMLElement | null>) {
               y: 0,
             },
             0.88,
-          )
-          .to(
-            heroPanel,
-            {
-              clipPath: 'inset(0 0 0% 0 round 26px)',
-              duration: 1.18,
-              ease: 'expo.out',
-              rotateZ: 0,
-              scale: 1,
-              y: 0,
-            },
-            0.7,
           )
           .to(
             heroActions,
@@ -672,6 +709,164 @@ const contactBrief = [
   '如果你也在做一个需要被认真打磨的想法，欢迎发来线索',
 ]
 
+type ComputerChatRole = 'assistant' | 'user'
+
+type ComputerChatMessage = {
+  id: string
+  role: ComputerChatRole
+  content: string
+  createdAt: number
+}
+
+type ComputerChatApiMessage = {
+  role: ComputerChatRole
+  content: string
+}
+
+type ComputerChatApiResponse = {
+  message?: {
+    role?: ComputerChatRole
+    content?: string
+  }
+  error?: string
+  messageText?: string
+}
+
+const computerChatMaxMessages = 30
+const computerChatMaxContextMessages = 10
+const computerChatMaxUserLength = 800
+
+const computerStarterText = [
+  'ami_second_brain 已接入。',
+  '怎么说呢，我大概是阿迷留在网页里的一个电子分身。',
+  '你可以问我一些有点抽象的各种问题。',
+].join('\n')
+
+const computerSuggestedQuestions = [
+  'describe ami',
+  'aesthetic system',
+  'career signal',
+  'creative desire',
+]
+
+const computerTypewriterDelayMs = 30
+
+function createComputerChatMessage(role: ComputerChatRole, content: string): ComputerChatMessage {
+  return {
+    content,
+    createdAt: Date.now(),
+    id: `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    role,
+  }
+}
+
+function createComputerStarterMessage() {
+  return createComputerChatMessage('assistant', computerStarterText)
+}
+
+function formatComputerMessageTime(createdAt: number) {
+  return new Intl.DateTimeFormat('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(createdAt)
+}
+
+function getComputerChatErrorMessage(status: number, fallback: string) {
+  if (status === 402) {
+    return fallback || '火山方舟额度暂时不可用。模型不是不想说话，是线路那边没放行。'
+  }
+
+  if (status === 503) {
+    return fallback || '虚拟分身还没接上线：需要配置 ARK_API_KEY。'
+  }
+
+  if (status === 404) {
+    return '本地页面还没有连上 /api/chat。部署到 Vercel 并配置 ARK_API_KEY 后，虚拟分身才会真正回话。'
+  }
+
+  if (status === 429) {
+    return fallback || '火山方舟现在有点拥堵，像深夜唱片店门口排队。稍后再试一次。'
+  }
+
+  if (status === 400) {
+    return fallback || '这条消息有点不对劲，换一种说法再试试。'
+  }
+
+  return fallback || '信号断了一下，虚拟分身暂时没接住这句话。'
+}
+
+function TypewriterText({
+  enabled,
+  onProgress,
+  onTypingChange,
+  text,
+}: {
+  enabled: boolean
+  onProgress?: () => void
+  onTypingChange?: (isTyping: boolean) => void
+  text: string
+}) {
+  const characters = useMemo(() => Array.from(text), [text])
+  const [visibleCount, setVisibleCount] = useState(() => (enabled ? 0 : characters.length))
+  const onProgressRef = useRef(onProgress)
+  const onTypingChangeRef = useRef(onTypingChange)
+
+  useEffect(() => {
+    onProgressRef.current = onProgress
+  }, [onProgress])
+
+  useEffect(() => {
+    onTypingChangeRef.current = onTypingChange
+  }, [onTypingChange])
+
+  useEffect(() => {
+    if (!enabled) {
+      setVisibleCount(characters.length)
+      return
+    }
+
+    if (characters.length === 0) {
+      setVisibleCount(0)
+      return
+    }
+
+    const chunkSize = characters.length > 520 ? 3 : characters.length > 260 ? 2 : 1
+
+    setVisibleCount(0)
+
+    const intervalId = window.setInterval(() => {
+      setVisibleCount((currentCount) => {
+        const nextCount = Math.min(characters.length, currentCount + chunkSize)
+
+        if (nextCount >= characters.length) {
+          window.clearInterval(intervalId)
+        }
+
+        return nextCount
+      })
+      onProgressRef.current?.()
+    }, computerTypewriterDelayMs)
+
+    return () => {
+      window.clearInterval(intervalId)
+    }
+  }, [characters, enabled])
+
+  const visibleText = enabled ? characters.slice(0, visibleCount).join('') : text
+  const isTyping = enabled && visibleCount < characters.length
+
+  useEffect(() => {
+    onTypingChangeRef.current?.(isTyping)
+  }, [isTyping])
+
+  return (
+    <p>
+      {visibleText}
+      {isTyping ? <span className="computer-type-caret"></span> : null}
+    </p>
+  )
+}
+
 function ModuleFrame({
   item,
   children,
@@ -700,13 +895,9 @@ function ModuleFrame({
   )
 }
 
-function TavernWindow({ item, large = false }: { item: DesktopModule; large?: boolean }) {
+function TavernWindow({ item }: { item: DesktopModule; large?: boolean }) {
   return (
-    <ModuleFrame
-      item={item}
-      className={large ? 'module-content-large tavern-content' : 'tavern-content'}
-      showHero={false}
-    >
+    <ModuleFrame item={item} showHero={false}>
       {null}
     </ModuleFrame>
   )
@@ -750,13 +941,241 @@ function ContactWindow({ item, large = false }: { item: DesktopModule; large?: b
 }
 
 function ComputerWindow({ item, large = false }: { item: DesktopModule; large?: boolean }) {
+  const [messages, setMessages] = useState<ComputerChatMessage[]>(() => [createComputerStarterMessage()])
+  const [inputValue, setInputValue] = useState('')
+  const [isSending, setIsSending] = useState(false)
+  const [errorText, setErrorText] = useState('')
+  const [typingMessageIds, setTypingMessageIds] = useState<string[]>([])
+  const logRef = useRef<HTMLDivElement | null>(null)
+  const isAvatarSpeaking = typingMessageIds.length > 0
+
+  useEffect(() => {
+    const stillAvatar = new Image()
+    const speakingAvatar = new Image()
+
+    stillAvatar.src = assetPath('ami-speaking-avatar-still.png')
+    speakingAvatar.src = assetPath('ami-speaking-avatar.gif')
+  }, [])
+
+  const scrollComputerLogToBottom = (behavior: ScrollBehavior = 'smooth') => {
+    const logElement = logRef.current
+
+    if (!logElement) {
+      return
+    }
+
+    logElement.scrollTo({
+      behavior,
+      top: logElement.scrollHeight,
+    })
+  }
+
+  useEffect(() => {
+    scrollComputerLogToBottom('smooth')
+  }, [isSending, messages])
+
+  const updateComputerMessageTyping = (messageId: string, isTyping: boolean) => {
+    setTypingMessageIds((currentIds) => {
+      if (isTyping) {
+        return currentIds.includes(messageId) ? currentIds : [...currentIds, messageId]
+      }
+
+      return currentIds.filter((currentId) => currentId !== messageId)
+    })
+  }
+
+  const resetComputerChat = () => {
+    setMessages([createComputerStarterMessage()])
+    setTypingMessageIds([])
+    setInputValue('')
+    setErrorText('')
+  }
+
+  const submitComputerChat = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    const nextInput = inputValue.trim()
+
+    if (!nextInput) {
+      setErrorText('空白信号无法发送。打几个字吧，哪怕只是“你好”。')
+      return
+    }
+
+    if (nextInput.length > computerChatMaxUserLength) {
+      setErrorText(`这条消息太长了，先压缩到 ${computerChatMaxUserLength} 字以内。`)
+      return
+    }
+
+    const userMessage = createComputerChatMessage('user', nextInput)
+    const nextMessages = [...messages, userMessage].slice(-computerChatMaxMessages)
+    const apiMessages: ComputerChatApiMessage[] = nextMessages
+      .map((message) => ({ content: message.content, role: message.role }))
+      .slice(-computerChatMaxContextMessages)
+
+    setMessages(nextMessages)
+    setInputValue('')
+    setErrorText('')
+    setIsSending(true)
+
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(() => controller.abort(), 24000)
+
+    try {
+      const response = await fetch('/api/chat', {
+        body: JSON.stringify({ messages: apiMessages }),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        method: 'POST',
+        signal: controller.signal,
+      })
+      const payload = (await response.json().catch(() => null)) as ComputerChatApiResponse | null
+
+      if (!response.ok) {
+        throw new Error(getComputerChatErrorMessage(response.status, payload?.messageText ?? payload?.error ?? ''))
+      }
+
+      const assistantContent = payload?.message?.content?.trim()
+
+      if (!assistantContent) {
+        throw new Error('虚拟分身回了一段空白。它可能在雨天睡着了，稍后再试。')
+      }
+
+      setMessages((currentMessages) =>
+        [...currentMessages, createComputerChatMessage('assistant', assistantContent)].slice(-computerChatMaxMessages),
+      )
+    } catch (error) {
+      const message =
+        error instanceof Error && error.name === 'AbortError'
+          ? '等待超时了。聪明模型可能还在想，稍后再问一次。'
+          : error instanceof Error
+            ? error.message
+            : '信号断了一下，虚拟分身暂时没接住这句话。'
+
+      setErrorText(message)
+      setMessages((currentMessages) =>
+        [...currentMessages, createComputerChatMessage('assistant', `// ERROR\n${message}`)].slice(-computerChatMaxMessages),
+      )
+    } finally {
+      window.clearTimeout(timeoutId)
+      setIsSending(false)
+    }
+  }
+
   return (
     <ModuleFrame
       item={item}
       className={large ? 'module-content-large computer-content' : 'computer-content'}
       showHero={false}
     >
-      {null}
+      <section className="computer-lite-shell" aria-label="阿迷的轻量第二大脑终端">
+        <div className="computer-lite-bar" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+          <strong>ami-second-brain -- tty01</strong>
+        </div>
+
+        <section className="computer-lite-intro">
+          <div className={`computer-lite-avatar-slot${isAvatarSpeaking ? ' is-speaking' : ''}`} aria-label="阿迷 ASCII 说话头像">
+            <img
+              className="computer-avatar-media"
+              src={assetPath(isAvatarSpeaking ? 'ami-speaking-avatar.gif' : 'ami-speaking-avatar-still.png')}
+              alt="阿迷 ASCII 头像"
+              loading="eager"
+              decoding="async"
+            />
+          </div>
+
+          <div className="computer-lite-copy">
+            <p>AMI SECOND BRAIN / REV.0.1</p>
+            <h3>或许我已经电子永生了？</h3>
+            <span>mechanical memory unit for a slow-burning human signal.</span>
+            <ul>
+              <li>读取：正在读取阿迷的脑电波信号</li>
+              <li>缓存：DDDDDDdddddd……</li>
+              <li>限制：仅输出可对话的精神切片</li>
+            </ul>
+            <div className="computer-lite-presets" aria-label="快速输入">
+              {computerSuggestedQuestions.map((question) => (
+                <button
+                  key={question}
+                  type="button"
+                  onClick={() => setInputValue(question)}
+                  disabled={isSending}
+                >
+                  {question}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="computer-lite-dialogue" aria-label="对话框">
+          <header className="computer-lite-dialogue-head">
+            <span>dialogue_buffer.log</span>
+            <button type="button" onClick={resetComputerChat}>
+              clear
+            </button>
+          </header>
+
+          <div className="computer-lite-log" aria-live="polite" ref={logRef}>
+            {messages.map((message) => (
+              <article className={`computer-lite-message is-${message.role}`} key={message.id}>
+                <div className="computer-lite-meta">
+                  <span>{message.role === 'assistant' ? 'ami@brain' : 'visitor'}</span>
+                  <time dateTime={new Date(message.createdAt).toISOString()}>{formatComputerMessageTime(message.createdAt)}</time>
+                </div>
+                <TypewriterText
+                  enabled={message.role === 'assistant'}
+                  text={message.content}
+                  onProgress={() => scrollComputerLogToBottom('auto')}
+                  onTypingChange={(isTyping) => updateComputerMessageTyping(message.id, isTyping)}
+                />
+              </article>
+            ))}
+
+            {isSending ? (
+              <article className="computer-lite-message is-assistant is-loading">
+                <div className="computer-lite-meta">
+                  <span>ami@brain</span>
+                  <time>wait</time>
+                </div>
+                <p>searching memory tape<span className="computer-caret"></span></p>
+              </article>
+            ) : null}
+          </div>
+
+          <form className="computer-lite-input" onSubmit={submitComputerChat}>
+            <label htmlFor="computer-chat-input">visitor input</label>
+            <textarea
+              id="computer-chat-input"
+              value={inputValue}
+              onChange={(event) => {
+                setInputValue(event.target.value)
+                setErrorText('')
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  event.currentTarget.form?.requestSubmit()
+                }
+              }}
+              placeholder="type something to ami's second brain..."
+              maxLength={computerChatMaxUserLength}
+              disabled={isSending}
+            />
+            <div className="computer-lite-actions">
+              <span>{inputValue.length}/{computerChatMaxUserLength}</span>
+              <button type="submit" disabled={isSending}>
+                {isSending ? 'sending' : 'send'}
+              </button>
+            </div>
+          </form>
+
+          {errorText ? <p className="computer-lite-error">{errorText}</p> : null}
+        </section>
+      </section>
     </ModuleFrame>
   )
 }
@@ -805,6 +1224,17 @@ function StandalonePage({ item }: { item: DesktopModule }) {
     return (
       <main className="standalone-shell resume-standalone">
         <ProfileResumePage standalone />
+        <DeferredCursorEffects />
+      </main>
+    )
+  }
+
+  if (item.id === 'computer') {
+    return (
+      <main className="standalone-shell computer-standalone">
+        <section className="computer-standalone-page">
+          <ModuleContent item={item} large />
+        </section>
         <DeferredCursorEffects />
       </main>
     )
@@ -962,9 +1392,7 @@ function ProfileResumePage({ standalone = false }: { standalone?: boolean }) {
         </div>
 
         <div className="resume-lanyard-panel" aria-label="可拖拽个人工牌">
-          <Suspense fallback={<div className="lanyard-loading">ID CARD LOADING</div>}>
-            <Lanyard position={[0, 0, 30]} gravity={[0, -42, 0]} fov={22} transparent={false} />
-          </Suspense>
+          <Lanyard position={[0, 0, 30]} gravity={[0, -42, 0]} fov={22} transparent={false} />
         </div>
       </section>
 
@@ -1174,22 +1602,33 @@ function App() {
   const [isBooting, setIsBooting] = useState(true)
 
   function bringToFront(id: WindowId) {
-    zSeed.current += 1
-    const nextZIndex = zSeed.current
+    setWindows((current) => {
+      const target = current.find((item) => item.id === id)
+      const maxZIndex = current.reduce(
+        (max, item) => Math.max(max, item.zIndex),
+        zSeed.current,
+      )
 
-    setWindows((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, isOpen: true, zIndex: nextZIndex } : item,
-      ),
-    )
+      if (!target || (target.isOpen && target.zIndex >= maxZIndex)) {
+        return current
+      }
+
+      zSeed.current = maxZIndex + 1
+
+      return current.map((item) =>
+        item.id === id
+          ? { ...item, isOpen: true, zIndex: zSeed.current }
+          : item,
+      )
+    })
   }
 
   function openWindow(id: WindowId) {
-    zSeed.current += 1
-    const nextZIndex = zSeed.current
     const desktopRect = desktopRef.current?.getBoundingClientRect()
-    const profileBounds =
-      id === 'profile' && desktopRect ? getProfileWindowBounds(desktopRect) : null
+    const nextBounds = desktopRect ? getModuleWindowBounds(id, desktopRect) : null
+    const nextZIndex = zSeed.current + 1
+
+    zSeed.current = nextZIndex
 
     if (id === 'profile') {
       window.scrollTo({ left: 0, top: 0 })
@@ -1200,7 +1639,7 @@ function App() {
         item.id === id
           ? {
               ...item,
-              ...(profileBounds ?? {}),
+              ...(nextBounds ?? {}),
               isOpen: true,
               zIndex: nextZIndex,
             }
@@ -1227,6 +1666,7 @@ function App() {
       return
     }
 
+    event.stopPropagation()
     bringToFront(windowState.id)
     event.currentTarget.setPointerCapture(event.pointerId)
     setDragState({
@@ -1277,6 +1717,31 @@ function App() {
     }
 
     const activeDrag = dragState
+    let frameId = 0
+    let pendingPosition: { x: number; y: number } | null = null
+
+    function flushPosition() {
+      frameId = 0
+
+      if (!pendingPosition) {
+        return
+      }
+
+      const nextPosition = pendingPosition
+      pendingPosition = null
+
+      setWindows((current) =>
+        current.map((item) =>
+          item.id === activeDrag.id
+            ? {
+                ...item,
+                x: nextPosition.x,
+                y: nextPosition.y,
+              }
+            : item,
+        ),
+      )
+    }
 
     function handlePointerMove(event: PointerEvent) {
       const nextX = activeDrag.originX + event.clientX - activeDrag.startX
@@ -1284,20 +1749,22 @@ function App() {
       const maxX = activeDrag.desktopWidth - activeDrag.width - 20
       const maxY = activeDrag.desktopHeight - activeDrag.height - 20
 
-      setWindows((current) =>
-        current.map((item) =>
-          item.id === activeDrag.id
-            ? {
-                ...item,
-                x: clamp(nextX, 20, maxX),
-                y: clamp(nextY, 20, maxY),
-              }
-            : item,
-        ),
-      )
+      pendingPosition = {
+        x: clamp(nextX, 20, maxX),
+        y: clamp(nextY, 20, maxY),
+      }
+
+      if (!frameId) {
+        frameId = window.requestAnimationFrame(flushPosition)
+      }
     }
 
     function handlePointerUp() {
+      if (frameId) {
+        window.cancelAnimationFrame(frameId)
+        flushPosition()
+      }
+
       setDragState(null)
     }
 
@@ -1307,6 +1774,10 @@ function App() {
     return () => {
       window.removeEventListener('pointermove', handlePointerMove)
       window.removeEventListener('pointerup', handlePointerUp)
+
+      if (frameId) {
+        window.cancelAnimationFrame(frameId)
+      }
     }
   }, [dragState])
 
@@ -1316,6 +1787,35 @@ function App() {
     }
 
     const activeResize = resizeState
+    let frameId = 0
+    let pendingBounds:
+      | { height: number; width: number; x: number; y: number }
+      | null = null
+
+    function flushBounds() {
+      frameId = 0
+
+      if (!pendingBounds) {
+        return
+      }
+
+      const nextBounds = pendingBounds
+      pendingBounds = null
+
+      setWindows((current) =>
+        current.map((item) =>
+          item.id === activeResize.id
+            ? {
+                ...item,
+                x: nextBounds.x,
+                y: nextBounds.y,
+                width: nextBounds.width,
+                height: nextBounds.height,
+              }
+            : item,
+        ),
+      )
+    }
 
     function handlePointerMove(event: PointerEvent) {
       const deltaX = event.clientX - activeResize.startX
@@ -1363,22 +1863,24 @@ function App() {
         nextHeight = originBottom - nextY
       }
 
-      setWindows((current) =>
-        current.map((item) =>
-          item.id === activeResize.id
-            ? {
-                ...item,
-                x: nextX,
-                y: nextY,
-                width: nextWidth,
-                height: nextHeight,
-              }
-            : item,
-        ),
-      )
+      pendingBounds = {
+        height: nextHeight,
+        width: nextWidth,
+        x: nextX,
+        y: nextY,
+      }
+
+      if (!frameId) {
+        frameId = window.requestAnimationFrame(flushBounds)
+      }
     }
 
     function handlePointerUp() {
+      if (frameId) {
+        window.cancelAnimationFrame(frameId)
+        flushBounds()
+      }
+
       setResizeState(null)
     }
 
@@ -1388,6 +1890,10 @@ function App() {
     return () => {
       window.removeEventListener('pointermove', handlePointerMove)
       window.removeEventListener('pointerup', handlePointerUp)
+
+      if (frameId) {
+        window.cancelAnimationFrame(frameId)
+      }
     }
   }, [resizeState])
 
@@ -1414,7 +1920,7 @@ function App() {
     <main className={`site-shell ${isBooting ? 'is-booting' : ''}`}>
       <section className="desktop-frame" aria-label="阿迷的个人空间桌面">
         <div className="desktop" ref={desktopRef}>
-          <Suspense
+          <RenderErrorBoundary
             fallback={
               <div
                 className="desktop-terminal desktop-terminal-fallback"
@@ -1422,27 +1928,36 @@ function App() {
               />
             }
           >
-            <FaultyTerminal
-              className="desktop-terminal"
-              scale={1.5}
-              gridMul={terminalGridMul}
-              digitSize={1}
-              timeScale={0.3}
-              pause={false}
-              scanlineIntensity={0.3}
-              glitchAmount={1}
-              flickerAmount={1}
-              noiseAmp={1}
-              chromaticAberration={0}
-              dither={0}
-              curvature={0.12}
-              tint="#3d43d5"
-              mouseReact
-              mouseStrength={0.1}
-              pageLoadAnimation
-              brightness={0.58}
-            />
-          </Suspense>
+            <Suspense
+              fallback={
+                <div
+                  className="desktop-terminal desktop-terminal-fallback"
+                  aria-hidden="true"
+                />
+              }
+            >
+              <FaultyTerminal
+                className="desktop-terminal"
+                scale={1.5}
+                gridMul={terminalGridMul}
+                digitSize={1}
+                timeScale={0.3}
+                pause={false}
+                scanlineIntensity={0.3}
+                glitchAmount={1}
+                flickerAmount={1}
+                noiseAmp={1}
+                chromaticAberration={0}
+                dither={0}
+                curvature={0.12}
+                tint="#3d43d5"
+                mouseReact
+                mouseStrength={0.1}
+                pageLoadAnimation
+                brightness={0.58}
+              />
+            </Suspense>
+          </RenderErrorBoundary>
 
           <nav className="desktop-icons" aria-label="主页图标">
             {modules.map((item) => (
