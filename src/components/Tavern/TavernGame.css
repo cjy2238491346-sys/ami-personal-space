@@ -1,0 +1,836 @@
+.window-tavern .window-body {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  background: #000;
+}
+
+.window-tavern .module-content,
+.tavern-content {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.tavern-standalone {
+  min-height: 100dvh;
+  padding: clamp(8px, 2vw, 24px);
+  overflow: hidden;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 47, 167, 0.18) 1px, transparent 1px),
+    #000;
+  background-size: 24px 24px;
+}
+
+.tavern-standalone-page {
+  width: min(1280px, 100%);
+  height: calc(100dvh - clamp(16px, 4vw, 48px));
+  min-height: 580px;
+  margin: 0 auto;
+}
+
+.tavern-game {
+  --tavern-blue: #002fa7;
+  --tavern-black: #000;
+  --tavern-white: #fff;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 520px;
+  overflow: hidden;
+  border: 2px solid var(--tavern-white);
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.035) 50%, transparent 50%) 0 0 / 100% 4px,
+    var(--tavern-black);
+  color: var(--tavern-white);
+  font-family: Fixedsys, Terminal, 'Courier New', 'Microsoft YaHei', monospace;
+  font-synthesis: none;
+  image-rendering: pixelated;
+  container-type: inline-size;
+}
+
+.tavern-game *,
+.tavern-game *::before,
+.tavern-game *::after {
+  box-sizing: border-box;
+  letter-spacing: 0;
+}
+
+.tavern-game button,
+.tavern-game input {
+  border-radius: 0;
+  font: inherit;
+}
+
+.tavern-game button {
+  cursor: pointer;
+}
+
+.tavern-game button:focus-visible,
+.tavern-game input:focus-visible {
+  outline: 2px solid var(--tavern-white);
+  outline-offset: 2px;
+}
+
+.tavern-stage {
+  position: relative;
+  display: grid;
+  grid-template-areas:
+    'scene scene scene'
+    'dialogue dialogue dialogue';
+  grid-template-columns: minmax(190px, 0.32fr) minmax(300px, 0.44fr) minmax(180px, 0.24fr);
+  grid-template-rows: minmax(350px, 0.78fr) minmax(126px, 0.22fr);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background:
+    linear-gradient(90deg, rgba(0, 47, 167, 0.32) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    var(--tavern-black);
+  background-size: 18px 18px;
+}
+
+.tavern-bartender-zone,
+.tavern-backbar,
+.tavern-dialogue {
+  min-width: 0;
+  min-height: 0;
+}
+
+.tavern-bartender-zone {
+  position: relative;
+  z-index: 3;
+  grid-area: scene;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-self: start;
+  width: 40%;
+  height: 100%;
+  padding: 4.5% 0 0 8%;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.tavern-portrait-frame {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  place-items: end center;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+
+.tavern-portrait-frame::before {
+  display: none;
+}
+
+.tavern-portrait-frame > img {
+  width: 88%;
+  height: 96%;
+  min-height: 0;
+  object-fit: contain;
+  object-position: center bottom;
+  filter:
+    drop-shadow(2px 0 0 rgba(0, 47, 167, 0.42))
+    drop-shadow(0 -6px 16px rgba(255, 255, 255, 0.1));
+  transform: translateZ(0);
+}
+
+.tavern-speech-led {
+  position: absolute;
+  z-index: 2;
+  padding: 4px 6px;
+  background: var(--tavern-black);
+  color: var(--tavern-white);
+  font-size: 9px;
+  line-height: 1;
+}
+
+.tavern-speech-led {
+  top: 10px;
+  right: 10px;
+  border: 1px solid var(--tavern-blue);
+  color: var(--tavern-blue);
+  animation: tavern-led 460ms steps(2, end) infinite;
+}
+
+.tavern-backbar {
+  position: relative;
+  z-index: 1;
+  grid-area: scene;
+  display: block;
+  overflow: hidden;
+  border-bottom: 2px solid var(--tavern-white);
+  background: var(--tavern-black);
+}
+
+.tavern-shelf-frame {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  place-items: center;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+
+.tavern-shelf-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 54%;
+}
+
+.tavern-counter-foreground {
+  position: relative;
+  z-index: 4;
+  grid-area: scene;
+  align-self: end;
+  width: 100%;
+  height: 12.5%;
+  overflow: visible;
+  pointer-events: none;
+  border-top: 2px solid var(--tavern-white);
+  border-bottom: 3px solid var(--tavern-blue);
+  background:
+    linear-gradient(180deg, rgba(0, 47, 167, 0.82) 0 4px, transparent 4px 9px),
+    repeating-linear-gradient(90deg, transparent 0 9.5%, rgba(0, 47, 167, 0.54) 9.5% 10%, transparent 10% 19.5%, rgba(255, 255, 255, 0.28) 19.5% 20%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.11) 0 1px, transparent 1px 6px),
+    var(--tavern-black);
+  box-shadow:
+    inset 0 8px 0 var(--tavern-black),
+    inset 0 10px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -8px 0 rgba(0, 47, 167, 0.62);
+}
+
+.tavern-counter-foreground::before {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 18px;
+  border-top: 2px solid var(--tavern-blue);
+  border-bottom: 2px solid var(--tavern-white);
+  background:
+    repeating-linear-gradient(90deg, var(--tavern-blue) 0 2px, transparent 2px 14px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), var(--tavern-black));
+  clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%);
+  content: '';
+}
+
+.tavern-counter-foreground::after {
+  position: absolute;
+  inset: 17px 2.2% 9px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 24%, rgba(0, 47, 167, 0.78) 24% 24.5%, transparent 24.5% 49%, rgba(255, 255, 255, 0.34) 49% 49.5%),
+    repeating-linear-gradient(0deg, transparent 0 6px, rgba(0, 47, 167, 0.22) 6px 7px);
+  box-shadow:
+    inset 4px 0 0 var(--tavern-black),
+    inset -4px 0 0 var(--tavern-black);
+  content: '';
+}
+
+.tavern-counter {
+  position: absolute;
+  right: 0;
+  bottom: calc(22% + 5px);
+  left: 0;
+  z-index: 5;
+  width: 100%;
+  height: 88px;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.tavern-phone {
+  position: absolute;
+  right: 3.2%;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: var(--tavern-white);
+  width: 88px;
+  height: 72px;
+  padding: 0;
+  pointer-events: auto;
+}
+
+.tavern-phone img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 0 rgba(0, 0, 0, 0.75));
+  transition: transform 180ms steps(2, end);
+}
+
+.tavern-phone:hover img,
+.tavern-phone:focus-visible img {
+  transform: translateY(-4px);
+}
+
+.tavern-phone:active img {
+  transform: translateY(1px) scale(0.96);
+}
+
+.tavern-dialogue {
+  grid-area: dialogue;
+  display: grid;
+  grid-template-rows: minmax(44px, 1fr) auto auto;
+  overflow: hidden;
+  border-top: 1px solid rgba(0, 47, 167, 0.7);
+  background: var(--tavern-black);
+}
+
+.tavern-dialogue-log {
+  min-height: 0;
+  overflow: auto;
+  padding: 7px 12px 5px;
+  scrollbar-color: var(--tavern-blue) var(--tavern-black);
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+
+.tavern-line {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 0 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.42);
+}
+
+.tavern-line > span {
+  padding-left: 7px;
+  color: var(--tavern-blue);
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.tavern-line p {
+  margin: 0;
+  color: var(--tavern-white);
+  font-size: clamp(10px, 1.5cqw, 13px);
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.tavern-line.is-visitor {
+  border-left-color: var(--tavern-blue);
+}
+
+.tavern-line.is-visitor p {
+  color: var(--tavern-blue);
+}
+
+.tavern-line.is-system p,
+.tavern-line.is-system > span {
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.tavern-line p i {
+  display: inline-block;
+  width: 0.55em;
+  height: 1em;
+  margin-left: 0.2em;
+  background: var(--tavern-blue);
+  vertical-align: -0.18em;
+  animation: tavern-led 520ms steps(2, end) infinite;
+}
+
+.tavern-line.is-loading p span {
+  display: inline-block;
+  width: 2.4em;
+  overflow: hidden;
+  vertical-align: bottom;
+  animation: tavern-search 820ms steps(4, end) infinite;
+}
+
+.tavern-order-form {
+  display: grid;
+  gap: 4px;
+  padding: 5px 10px 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.52);
+  background: var(--tavern-black);
+}
+
+.tavern-order-form label {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 8px;
+}
+
+.tavern-order-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 62px;
+}
+
+.tavern-order-form input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--tavern-white);
+  background: var(--tavern-black);
+  color: var(--tavern-white);
+  font-size: 10px;
+  outline: 0;
+}
+
+.tavern-order-form input::placeholder {
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.tavern-order-actions {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+}
+
+.tavern-order-actions button {
+  border: 1px solid var(--tavern-white);
+  border-left: 0;
+  background: var(--tavern-blue);
+  color: var(--tavern-white);
+  font-size: 9px;
+  font-weight: 900;
+}
+
+.tavern-order-actions button + button {
+  border-top: 0;
+  background: var(--tavern-black);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 7px;
+}
+
+.tavern-order-actions button:hover,
+.tavern-order-actions button:focus-visible {
+  background: var(--tavern-white);
+  color: var(--tavern-black);
+}
+
+.tavern-order-actions button:active {
+  transform: translate(1px, 1px);
+}
+
+.tavern-order-form button:disabled,
+.tavern-presets button:disabled {
+  opacity: 0.42;
+  cursor: wait;
+}
+
+.tavern-presets {
+  display: flex;
+  min-width: 0;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 0 10px 7px;
+  scrollbar-color: var(--tavern-blue) transparent;
+  scrollbar-width: thin;
+}
+
+.tavern-presets button {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 23px auto;
+  gap: 4px;
+  align-items: center;
+  min-height: 30px;
+  padding: 2px 7px 2px 3px;
+  border: 1px solid rgba(255, 255, 255, 0.56);
+  background: var(--tavern-black);
+  color: var(--tavern-white);
+  font-size: 8px;
+}
+
+.tavern-presets button img {
+  width: 23px;
+  height: 23px;
+  object-fit: contain;
+}
+
+.tavern-presets button:hover,
+.tavern-presets button:focus-visible {
+  background: rgba(0, 47, 167, 0.24);
+  border-color: var(--tavern-blue);
+  color: var(--tavern-white);
+}
+
+.tavern-presets button:active {
+  background: var(--tavern-blue);
+  transform: translateY(1px);
+}
+
+.tavern-served-drink {
+  position: absolute;
+  bottom: 9px;
+  left: 34.8%;
+  z-index: 6;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: clamp(38px, 4.2cqw, 50px);
+  height: clamp(52px, 5.8cqw, 66px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tavern-white);
+  pointer-events: auto;
+}
+
+.tavern-drink-art {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  place-items: center;
+}
+
+.tavern-drink-art img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: clip-path 240ms steps(4, end);
+}
+
+.tavern-drink-outline {
+  filter: grayscale(1) brightness(1.8);
+  opacity: 0.42;
+}
+
+.tavern-drink-liquid {
+  z-index: 2;
+}
+
+.tavern-served-drink strong {
+  min-height: 10px;
+  padding: 1px;
+  border: 0;
+  background: rgba(0, 0, 0, 0.7);
+  color: var(--tavern-blue);
+  font-size: 6px;
+  text-align: center;
+}
+
+.tavern-served-drink:hover .tavern-drink-art,
+.tavern-served-drink:focus-visible .tavern-drink-art {
+  transform: translateY(-3px);
+}
+
+.tavern-served-drink.is-empty {
+  animation: tavern-drink-dissolve 620ms steps(7, end) forwards;
+}
+
+.tavern-welcome-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 47, 167, 0.22) 0 2px, transparent 2px 5px),
+    rgba(0, 0, 0, 0.88);
+}
+
+.tavern-welcome {
+  width: min(560px, 92%);
+  padding: clamp(18px, 4cqw, 36px);
+  border: 3px solid var(--tavern-white);
+  background: var(--tavern-black);
+  box-shadow: 8px 8px 0 var(--tavern-blue);
+}
+
+.tavern-welcome > span {
+  color: var(--tavern-blue);
+  font-size: 10px;
+}
+
+.tavern-welcome h2 {
+  margin: 16px 0 12px;
+  color: var(--tavern-white);
+  font-size: clamp(26px, 6cqw, 48px);
+  line-height: 1.12;
+  text-shadow: 4px 4px 0 var(--tavern-blue);
+}
+
+.tavern-welcome p {
+  margin: 0 0 24px;
+  color: var(--tavern-white);
+  font-size: clamp(12px, 2.2cqw, 15px);
+  line-height: 1.7;
+}
+
+.tavern-welcome button {
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 2px solid var(--tavern-white);
+  background: var(--tavern-blue);
+  color: var(--tavern-white);
+  font-size: 11px;
+  font-weight: 900;
+  box-shadow: 4px 4px 0 var(--tavern-white);
+}
+
+.tavern-welcome button:hover,
+.tavern-welcome button:focus-visible {
+  background: var(--tavern-white);
+  color: var(--tavern-blue);
+}
+
+.tavern-phone-modal {
+  position: fixed;
+  inset: clamp(24px, 5vw, 68px) clamp(28px, 7vw, 96px);
+  z-index: 10000;
+  display: grid;
+  grid-template-rows: 46px minmax(0, 1fr) 34px;
+  overflow: hidden;
+  padding: 10px;
+  border: 2px solid var(--tavern-white);
+  background:
+    linear-gradient(90deg, var(--tavern-blue) 0 5px, transparent 5px calc(100% - 5px), var(--tavern-blue) calc(100% - 5px)),
+    linear-gradient(var(--tavern-blue) 0 5px, transparent 5px calc(100% - 5px), var(--tavern-blue) calc(100% - 5px)),
+    var(--tavern-black);
+  box-shadow:
+    0 0 0 5px var(--tavern-black),
+    0 0 0 7px var(--tavern-blue),
+    12px 12px 0 rgba(0, 47, 167, 0.5);
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+  animation: tavern-phone-flip 520ms cubic-bezier(0.22, 0.8, 0.22, 1) both;
+  transform-origin: center;
+}
+
+.tavern-phone-modal::before {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  z-index: 3;
+  width: 76px;
+  height: 5px;
+  border-right: 10px solid var(--tavern-blue);
+  border-left: 10px solid var(--tavern-blue);
+  background: var(--tavern-white);
+  content: '';
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.tavern-phone-modal header,
+.tavern-phone-modal footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 12px;
+  border: 1px solid var(--tavern-blue);
+  background: var(--tavern-black);
+  color: var(--tavern-white);
+  font-size: 10px;
+}
+
+.tavern-phone-modal header {
+  border-bottom-color: var(--tavern-white);
+}
+
+.tavern-phone-modal header > span {
+  color: var(--tavern-blue);
+  text-shadow: 1px 0 0 var(--tavern-white);
+}
+
+.tavern-phone-modal header button {
+  min-height: 28px;
+  padding: 5px 9px;
+  border: 1px solid var(--tavern-white);
+  background: var(--tavern-black);
+  color: var(--tavern-white);
+  box-shadow: 2px 2px 0 var(--tavern-blue);
+  transition:
+    color 100ms steps(1, end),
+    background-color 100ms steps(1, end),
+    transform 80ms steps(1, end),
+    box-shadow 80ms steps(1, end);
+}
+
+.tavern-phone-modal header button:hover,
+.tavern-phone-modal header button:focus-visible {
+  background: var(--tavern-blue);
+  color: var(--tavern-white);
+}
+
+.tavern-phone-modal header button:active {
+  box-shadow: 0 0 0 var(--tavern-blue);
+  transform: translate(2px, 2px);
+}
+
+.tavern-phone-modal header button:disabled {
+  opacity: 0.52;
+  cursor: wait;
+}
+
+.tavern-phone-inputs {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.tavern-phone-modal canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-right: 1px solid var(--tavern-blue);
+  border-left: 1px solid var(--tavern-blue);
+  background: var(--tavern-black);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.tavern-phone-modal footer {
+  border-top-color: var(--tavern-white);
+  background: var(--tavern-black);
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.tavern-phone-modal footer span:first-child {
+  color: var(--tavern-blue);
+}
+
+@keyframes tavern-led {
+  50% { opacity: 0; }
+}
+
+@keyframes tavern-search {
+  from { width: 0; }
+  to { width: 2.4em; }
+}
+
+@keyframes tavern-drink-dissolve {
+  0% { opacity: 1; clip-path: inset(0 0 0 0); transform: translateY(0); }
+  45% { opacity: 0.8; clip-path: inset(18% 0 22% 0); transform: translateY(4px); }
+  100% { opacity: 0; clip-path: inset(52% 42% 48% 42%); transform: translateY(18px); }
+}
+
+@keyframes tavern-phone-flip {
+  from {
+    opacity: 0.1;
+    transform: translate(var(--flip-x), var(--flip-y)) scale(var(--flip-scale-x), var(--flip-scale-y)) rotate(-90deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0) scale(1) rotate(0);
+  }
+}
+
+@media (max-width: 760px) {
+  .tavern-standalone {
+    padding: 0;
+  }
+
+  .tavern-standalone-page {
+    width: 100%;
+    height: 100dvh;
+    min-height: 620px;
+  }
+
+  .tavern-game {
+    min-height: 620px;
+    border-width: 0;
+  }
+
+  .tavern-stage {
+    grid-template-areas:
+      'scene scene'
+      'dialogue dialogue';
+    grid-template-columns: 42% 58%;
+    grid-template-rows: 60% 40%;
+  }
+
+  .tavern-bartender-zone {
+    width: 50%;
+    padding: 6% 0 0 9%;
+  }
+
+  .tavern-backbar {
+    display: block;
+  }
+
+  .tavern-counter {
+    right: 6px;
+    bottom: calc(40% + 3px);
+    gap: 2px;
+    justify-content: flex-end;
+    width: auto;
+    height: 76px;
+  }
+
+  .tavern-phone {
+    width: 70px;
+    height: 60px;
+  }
+
+  .tavern-served-drink {
+    width: 64px;
+    height: 74px;
+  }
+
+  .tavern-dialogue {
+    border-right: 0;
+  }
+
+  .tavern-line {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+
+  .tavern-presets {
+    padding-bottom: 6px;
+  }
+
+  .tavern-phone-modal {
+    inset: 0;
+    border: 0;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 470px) {
+  .tavern-dialogue-log {
+    padding: 7px 8px;
+  }
+
+  .tavern-order-form {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  .tavern-phone-modal footer span:last-child {
+    display: none;
+  }
+
+  .tavern-phone-modal header {
+    gap: 5px;
+    padding-inline: 7px;
+  }
+
+  .tavern-phone-modal header > span {
+    display: none;
+  }
+
+  .tavern-phone-inputs {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tavern-game *,
+  .tavern-game *::before,
+  .tavern-game *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

@@ -24,6 +24,7 @@ type ApiHandler = (request: LocalVercelRequest, response: LocalVercelResponse) =
 
 const localApiRoutes = {
   '/api/chat': '/api/chat.ts',
+  '/api/tavern-cocktail': '/api/tavern-cocktail.ts',
 } as const
 
 function readJsonBody(request: IncomingMessage) {

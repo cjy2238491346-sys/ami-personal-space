@@ -459,6 +459,17 @@ export default function TargetCursor({
 
     window.addEventListener('mouseover', enterHandler, { passive: true })
 
+    const detachedTargetObserver = new MutationObserver(() => {
+      if (activeTarget && !activeTarget.isConnected && currentLeaveHandler) {
+        currentLeaveHandler()
+      }
+    })
+
+    detachedTargetObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+    })
+
     const resizeHandler = () => {
       containingBlockRef.current = getContainingBlock(cursor)
       refreshOffset()
@@ -477,6 +488,7 @@ export default function TargetCursor({
       window.removeEventListener('resize', resizeHandler)
       window.removeEventListener('mousedown', mouseDownHandler)
       window.removeEventListener('mouseup', mouseUpHandler)
+      detachedTargetObserver.disconnect()
 
       if (resumeTimeout) {
         clearTimeout(resumeTimeout)

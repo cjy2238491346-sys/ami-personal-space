@@ -1,12 +1,16 @@
 import { Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type RefObject, type ReactNode } from 'react'
 import Lanyard from './components/Lanyard/Lanyard'
 import Noise from './components/Noise/Noise'
+import SiteAudioDirector from './components/SiteAudioDirector/SiteAudioDirector'
+import { playMechanicalTick, type SiteAudioScene } from './audio/siteAudio'
 import './App.css'
 
 const loadCursorEffects = () => import('./components/CursorEffects/CursorEffects')
 const loadFaultyTerminal = () => import('./components/FaultyTerminal/FaultyTerminal')
+const loadTavernGame = () => import('./components/Tavern/TavernGame')
 const CursorEffects = lazy(loadCursorEffects)
 const FaultyTerminal = lazy(loadFaultyTerminal)
+const TavernGame = lazy(loadTavernGame)
 
 class RenderErrorBoundary extends Component<
   { children: ReactNode; fallback: ReactNode },
@@ -238,7 +242,15 @@ function getStandaloneModule() {
 function openStandalonePage(id: WindowId) {
   const url = new URL(window.location.href)
   url.searchParams.set('space', id)
-  window.open(url.toString(), '_blank', 'noopener,noreferrer')
+  const standaloneWindow = window.open('about:blank', '_blank')
+
+  if (!standaloneWindow) {
+    return false
+  }
+
+  standaloneWindow.opener = null
+  standaloneWindow.location.replace(url.toString())
+  return true
 }
 
 function createBootText() {
@@ -268,6 +280,17 @@ function getModuleWindowBounds(id: WindowId, desktopRect: DOMRect) {
     return getProfileWindowBounds(desktopRect)
   }
 
+  if (id === 'computer' || id === 'tavern') {
+    const margin = desktopRect.width < 860 ? 12 : 20
+
+    return {
+      height: Math.max(420, desktopRect.height - margin * 2),
+      width: Math.max(280, desktopRect.width - margin * 2),
+      x: margin,
+      y: margin,
+    }
+  }
+
   const compact = desktopRect.width < 860
   const leftMargin = compact ? 20 : 28
   const rightReserved = compact ? 20 : 178
@@ -281,9 +304,7 @@ function getModuleWindowBounds(id: WindowId, desktopRect: DOMRect) {
     desktopRect.height - bottomMargin - 28,
   )
   const preferred = {
-    computer: { height: 650, width: 940, y: 34 },
     contact: { height: 560, width: 780, y: 48 },
-    tavern: { height: 560, width: 780, y: 42 },
   }[id]
   const width = clamp(preferred.width, minWindowWidth, availableWidth)
   const height = clamp(preferred.height, minWindowHeight, availableHeight)
@@ -845,6 +866,7 @@ function TypewriterText({
         return nextCount
       })
       onProgressRef.current?.()
+      playMechanicalTick()
     }, computerTypewriterDelayMs)
 
     return () => {
@@ -895,10 +917,12 @@ function ModuleFrame({
   )
 }
 
-function TavernWindow({ item }: { item: DesktopModule; large?: boolean }) {
+function TavernWindow({ item, large = false }: { item: DesktopModule; large?: boolean }) {
   return (
-    <ModuleFrame item={item} showHero={false}>
-      {null}
+    <ModuleFrame item={item} showHero={false} className="tavern-content">
+      <Suspense fallback={<div className="tavern-loading">LOADING TAVERN...</div>}>
+        <TavernGame large={large} />
+      </Suspense>
     </ModuleFrame>
   )
 }
@@ -1233,6 +1257,17 @@ function StandalonePage({ item }: { item: DesktopModule }) {
     return (
       <main className="standalone-shell computer-standalone">
         <section className="computer-standalone-page">
+          <ModuleContent item={item} large />
+        </section>
+        <DeferredCursorEffects />
+      </main>
+    )
+  }
+
+  if (item.id === 'tavern') {
+    return (
+      <main className="standalone-shell tavern-standalone">
+        <section className="tavern-standalone-page">
           <ModuleContent item={item} large />
         </section>
         <DeferredCursorEffects />
@@ -1600,6 +1635,20 @@ function App() {
   const [dragState, setDragState] = useState<DragState | null>(null)
   const [resizeState, setResizeState] = useState<ResizeState | null>(null)
   const [isBooting, setIsBooting] = useState(true)
+  const audioScene = useMemo<SiteAudioScene>(() => {
+    if (standaloneModule?.id === 'tavern' || standaloneModule?.id === 'computer') {
+      return standaloneModule.id
+    }
+
+    const soundWindow = windows.reduce<WindowState | null>((frontmost, item) => {
+      if (!item.isOpen || (item.id !== 'tavern' && item.id !== 'computer')) return frontmost
+      return !frontmost || item.zIndex > frontmost.zIndex ? item : frontmost
+    }, null)
+
+    return soundWindow?.id === 'tavern' || soundWindow?.id === 'computer'
+      ? soundWindow.id
+      : 'desktop'
+  }, [standaloneModule, windows])
 
   function bringToFront(id: WindowId) {
     setWindows((current) => {
@@ -1913,12 +1962,18 @@ function App() {
   }, [standaloneModule])
 
   if (standaloneModule) {
-    return <StandalonePage item={standaloneModule} />
+    return (
+      <>
+        <SiteAudioDirector scene={audioScene} />
+        <StandalonePage item={standaloneModule} />
+      </>
+    )
   }
 
   return (
     <main className={`site-shell ${isBooting ? 'is-booting' : ''}`}>
       <section className="desktop-frame" aria-label="阿迷的个人空间桌面">
+        <SiteAudioDirector scene={audioScene} />
         <div className="desktop" ref={desktopRef}>
           <RenderErrorBoundary
             fallback={
@@ -2018,7 +2073,11 @@ function App() {
                         className="window-maximize"
                         type="button"
                         onPointerDown={(event) => event.stopPropagation()}
-                        onClick={() => openStandalonePage(windowState.id)}
+                        onClick={() => {
+                          if (openStandalonePage(windowState.id)) {
+                            closeWindow(windowState.id)
+                          }
+                        }}
                         aria-label={`独立打开${item.title}`}
                         title="独立打开"
                       >
